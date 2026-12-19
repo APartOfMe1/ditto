@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["crates/strings", "crates/engine", "crates/effects", "crates/host", "crates/modules", "crates/whisper", "apps/ditto"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.84"
+
+[workspace.dependencies]
+anyhow = "1"
+cpal = "0.15"
+rtrb = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ditto-strings = { path = "crates/strings" }
+ditto-engine = { path = "crates/engine" }
+ditto-effects = { path = "crates/effects" }
+ditto-host = { path = "crates/host" }
+ditto-modules = { path = "crates/modules" }
+ditto-whisper = { path = "crates/whisper" }
+
+[profile.release]
+debug = 1
+
+[profile.dev.package."*"]
+opt-level = 2

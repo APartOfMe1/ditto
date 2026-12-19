@@ -1,0 +1,16 @@
+body.overlay { margin: 0; background: var(--surface); border: 1px solid var(--line-3); height: 100vh; box-sizing: border-box; overflow: hidden; user-select: none; }
+#ov { display: flex; flex-direction: column; height: 100%; }
+.ov-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+.ov-head input { flex: 1; background: transparent; border: 0; outline: 0; color: var(--text); font: 600 22px var(--font-ui); }
+.ov-head svg { color: var(--accent); flex-shrink: 0; }
+.ov-list { flex: 1; overflow: hidden; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.ov-row { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 12px; border-radius: 8px; color: var(--text-2); }
+.ov-row.on { background: var(--surface-3); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.ov-row .t { font-weight: 700; font-size: 16px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-row .say { color: var(--accent); font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em; }
+.ov-row .miss { color: var(--danger); text-decoration: underline dotted; }
+.ov-foot { display: flex; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--line-2); font-size: 11px; color: var(--muted); }
+.ov-foot b { color: var(--text-2); font-weight: 700; }
+.ov-queue { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px; }
+.ov-title { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.ov-title input { height: 50px; font-size: 20px; }

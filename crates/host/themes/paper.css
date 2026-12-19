@@ -1,0 +1,30 @@
+/* Paper: a light theme for daytime. Warm off-white with deep green. */
+:root {
+  color-scheme: light;
+  --bg: #F2EEE5;
+  --rail: #E9E4D8;
+  --surface: #FBF9F4;
+  --surface-2: #EFEAE0;
+  --surface-3: #E4DED1;
+  --sunken: #E9E4D8;
+  --line: #DDD6C7;
+  --line-2: #CAC1B0;
+  --line-3: #B1A794;
+  --text: #1D1B16;
+  --text-2: #3A362D;
+  --muted: #696354;
+  --text-3: #978F7F;
+  --accent: #3D7D29;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #5D9B47;
+  --accent-tint: #E0EBD6;
+  --info: #24699A;
+  --info-tint: #DAE8F2;
+  --warn: #8F6200;
+  --warn-tint: #F3E7CB;
+  --danger: #C0311A;
+  --track: #D8D1C2;
+}
+dialog { box-shadow: 0 24px 60px #0003; }
+dialog::backdrop { background: #1D1B1655; }
+.toast, .ctx-menu { box-shadow: 0 12px 30px #0002; }

@@ -1,0 +1,39 @@
+/* Design tokens. Themes override these in themes/<name>/theme.css.
+   Stable hooks for themes: [data-page="…"], [data-part="…"], [data-module="…"]. */
+:root {
+  /* Graphite: neutral greys so the green does the talking. */
+  --bg: #121314;
+  --rail: #0C0D0E;
+  --surface: #1A1B1D;
+  --surface-2: #222326;
+  --surface-3: #2B2C30;
+  --sunken: #0C0D0E;
+  --line: #2A2B2F;
+  --line-2: #383A3F;
+  --line-3: #4A4C52;
+  --text: #ECEDEF;
+  --text-2: #C9CBD0;
+  --muted: #9A9DA4;
+  --text-3: #686B72;
+  --accent: #7FBF62;
+  --accent-ink: #121314;
+  --accent-soft: #B5DDA0;
+  --accent-tint: #1E271B;
+  --info: #7FC8F8;
+  --info-tint: #14202A;
+  --warn: #F2B84B;
+  --warn-tint: #2E2414;
+  --danger: #FF5A3C;
+  --track: #313338;
+
+  --font-ui: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Azeret Mono", "Cascadia Mono", Consolas, monospace;
+  --font-display: "Barlow Semi Condensed", "Barlow", "Bahnschrift", sans-serif;
+
+  --radius-s: 6px;
+  --radius: 10px;
+  --radius-l: 12px;
+  --gap: 20px;
+  --pad: 28px;
+  --rail-w: 232px;
+}

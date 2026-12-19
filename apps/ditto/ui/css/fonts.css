@@ -1,0 +1,9 @@
+/* Bundled fonts (SIL Open Font License, see fonts/OFL.txt), so Ditto looks
+   the same offline and from a USB stick. Latin subset. */
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/Barlow-400.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url(../fonts/Barlow-500.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url(../fonts/Barlow-600.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 700 900; font-display: swap; src: url(../fonts/Barlow-700.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url(../fonts/BarlowSemiCondensed-600.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-style: normal; font-weight: 700 900; font-display: swap; src: url(../fonts/BarlowSemiCondensed-700.woff2) format('woff2'); }
+@font-face { font-family: 'Azeret Mono'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(../fonts/AzeretMono.woff2) format('woff2'); }

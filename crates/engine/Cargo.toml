@@ -1,0 +1,12 @@
+[package]
+name = "ditto-engine"
+description = "Ditto's real-time audio engine: device I/O, effect chain, parameters"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ditto-strings.workspace = true
+anyhow.workspace = true
+cpal.workspace = true
+rtrb.workspace = true
+serde.workspace = true

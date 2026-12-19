@@ -1,0 +1,31 @@
+[package]
+name = "ditto-host"
+description = "Ditto host: registries, presets, storage, hotkeys, modules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ditto-strings.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+cpal.workspace = true
+rtrb.workspace = true
+ditto-engine.workspace = true
+ditto-effects.workspace = true
+wasmi = "0.40"
+wat = "1"
+midir = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile = "3"

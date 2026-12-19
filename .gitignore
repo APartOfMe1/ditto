@@ -1,0 +1,37 @@
+# Rust build output. Also holds the built ditto.exe and, next to it, the
+# portable data folder (clips, presets, settings, speech models).
+/target
+
+# Tauri's generated capability schemas (rebuilt on every build)
+/apps/ditto/gen
+
+# Ditto data folders, if one ends up inside the repo (e.g. running a copy of
+# ditto.exe from here). They hold your recordings and settings.
+/data/
+/apps/ditto/data/
+ditto-dev-data/
+
+# Downloaded speech models (large; Ditto fetches them on request)
+ggml-*.bin
+
+# Shared extension packs and loose audio exported for testing
+*.vxpack
+*.wav
+
+# Local working files, not needed to build or work on Ditto
+/.claude/
+/PLAN.md
+/apps/ditto-m0/
+
+# Python caches from tools/
+__pycache__/
+*.pyc
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+Thumbs.db
+desktop.ini
+.DS_Store

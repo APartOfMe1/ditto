@@ -1,0 +1,32 @@
+/* Phosphor: an old green-screen terminal. Everything in monospace. */
+:root {
+  --bg: #070B07;
+  --rail: #050805;
+  --surface: #0C130C;
+  --surface-2: #111A11;
+  --surface-3: #172317;
+  --sunken: #050805;
+  --line: #1A281A;
+  --line-2: #24382A;
+  --line-3: #335236;
+  --text: #B9F5A2;
+  --text-2: #96D883;
+  --muted: #6FA862;
+  --text-3: #4A7343;
+  --accent: #6CFF5E;
+  --accent-ink: #050805;
+  --accent-soft: #B4FFAC;
+  --accent-tint: #0F2A0E;
+  --info: #9CF0E0;
+  --info-tint: #0C1E1B;
+  --warn: #F4E36B;
+  --warn-tint: #1F1D0C;
+  --danger: #FF7466;
+  --track: #1B2B1B;
+  --font-ui: "Azeret Mono", "Cascadia Mono", Consolas, monospace;
+  --font-display: "Azeret Mono", "Cascadia Mono", Consolas, monospace;
+  --radius-s: 2px;
+  --radius: 3px;
+  --radius-l: 4px;
+}
+h1, .display { letter-spacing: -.02em; }

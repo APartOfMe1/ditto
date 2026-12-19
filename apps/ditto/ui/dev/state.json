@@ -1,0 +1,1952 @@
+{
+ "settings": {
+  "audio": {
+   "input": "HyperX",
+   "send": "Speakers (Steam Streaming Microphone)",
+   "monitor": null,
+   "monitor_enabled": false,
+   "buffer_frames": null
+  },
+  "buses": {
+   "voice": {
+    "gain_db": 0.0,
+    "mute": false,
+    "to_mic": true,
+    "to_ear": true
+   }
+  },
+  "active_preset": "demon",
+  "bypass": false,
+  "hotkeys": [
+   {
+    "action": "voice.bypass",
+    "chord": "Ctrl+Alt+B"
+   },
+   {
+    "action": "voice.mute",
+    "chord": "Ctrl+Alt+M"
+   }
+  ],
+  "appearance": {
+   "theme": "studio",
+   "compact": false
+  },
+  "start_minimized": false,
+  "controls": {
+   "midi_input": "nanoKONTROL2",
+   "midi": [
+    {
+     "msg": "note:36",
+     "target": "voice.bypass"
+    },
+    {
+     "msg": "cc:7",
+     "target": "bus:voice"
+    }
+   ],
+   "remote_enabled": true,
+   "remote_lan": false,
+   "remote_port": 17425,
+   "remote_token": ""
+  },
+  "modules": {
+   "vocoder": {
+    "attack_ms": 4.0,
+    "backing": "song",
+    "bands": 24,
+    "carrier": "mix",
+    "dry": 0.0,
+    "formant": 0.0,
+    "gate": true,
+    "last_song": "korobeiniki-test",
+    "mode": "classic",
+    "music": 1.0,
+    "release_ms": 60.0,
+    "replace_voice": false,
+    "sibilance": 0.30000001192092896,
+    "speed": 1.0,
+    "strength": 0.8500000238418579,
+    "wet": 1.0
+   }
+  }
+ },
+ "presets": [
+  {
+   "id": "clean",
+   "name": "Clean",
+   "tags": [
+    "Utility"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    }
+   ]
+  },
+  {
+   "id": "radio-pilot",
+   "name": "Radio Pilot",
+   "tags": [
+    "Character"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.pitch",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "semitones": -1.0
+     }
+    },
+    {
+     "effect": "core.radio_eq",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.drive",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "drive": 0.3,
+      "mix": 0.5
+     }
+    }
+   ]
+  },
+  {
+   "id": "deep",
+   "name": "Deep",
+   "tags": [
+    "Character"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.pitch",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "semitones": -5.0
+     }
+    }
+   ]
+  },
+  {
+   "id": "chipmunk",
+   "name": "Chipmunk",
+   "tags": [
+    "Character"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.pitch",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "semitones": 7.0
+     }
+    }
+   ]
+  },
+  {
+   "id": "demon",
+   "name": "Demon",
+   "tags": [
+    "Character"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.pitch",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "semitones": -9.0
+     }
+    },
+    {
+     "effect": "core.drive",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "drive": 0.55
+     }
+    },
+    {
+     "effect": "core.reverb",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "mix": 0.25,
+      "size": 0.8
+     }
+    }
+   ]
+  },
+  {
+   "id": "robot",
+   "name": "Robot",
+   "tags": [
+    "Character"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.robot",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "freq": 90.0
+     }
+    },
+    {
+     "effect": "core.crusher",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "bits": 10.0,
+      "downsample": 1.0,
+      "mix": 0.4
+     }
+    }
+   ]
+  },
+  {
+   "id": "megaphone",
+   "name": "Megaphone",
+   "tags": [
+    "Character"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.radio_eq",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "high_cut": 3000.0,
+      "low_cut": 800.0,
+      "output": 6.0
+     }
+    },
+    {
+     "effect": "core.drive",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "drive": 0.7,
+      "mix": 0.8
+     }
+    }
+   ]
+  },
+  {
+   "id": "bad-connection",
+   "name": "Bad Connection",
+   "tags": [
+    "Character"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.crusher",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "bits": 6.0,
+      "downsample": 6.0
+     }
+    },
+    {
+     "effect": "core.radio_eq",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "high_cut": 3400.0,
+      "low_cut": 300.0
+     }
+    }
+   ]
+  },
+  {
+   "id": "cathedral",
+   "name": "Cathedral",
+   "tags": [
+    "Spaces"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.reverb",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "damping": 0.3,
+      "mix": 0.5,
+      "size": 0.95
+     }
+    }
+   ]
+  },
+  {
+   "id": "echo-chamber",
+   "name": "Echo Chamber",
+   "tags": [
+    "Spaces"
+   ],
+   "favorite": false,
+   "chain": [
+    {
+     "effect": "core.gate",
+     "version": 1,
+     "enabled": true,
+     "params": {}
+    },
+    {
+     "effect": "core.echo",
+     "version": 1,
+     "enabled": true,
+     "params": {
+      "feedback": 0.5,
+      "mix": 0.45,
+      "time": 260.0
+     }
+    }
+   ]
+  }
+ ],
+ "active_preset": "demon",
+ "dirty": false,
+ "bypass": false,
+ "muted": false,
+ "chain": [
+  {
+   "uid": 2,
+   "effect": "core.gate",
+   "name": "Noise Gate",
+   "category": "Input",
+   "description": "Closes the mic below a threshold so keyboard and fan noise never get through.",
+   "author": "built-in",
+   "version": 1,
+   "enabled": true,
+   "latency_ms": 0.0,
+   "params": [
+    {
+     "id": "threshold",
+     "name": "Threshold",
+     "min": -80.0,
+     "max": 0.0,
+     "default": -48.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": -48.0
+    },
+    {
+     "id": "attack",
+     "name": "Attack",
+     "min": 0.1,
+     "max": 50.0,
+     "default": 2.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false,
+     "value": 2.0
+    },
+    {
+     "id": "hold",
+     "name": "Hold",
+     "min": 0.0,
+     "max": 500.0,
+     "default": 40.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false,
+     "value": 40.0
+    },
+    {
+     "id": "release",
+     "name": "Release",
+     "min": 5.0,
+     "max": 1000.0,
+     "default": 120.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": 120.0
+    }
+   ]
+  },
+  {
+   "uid": 3,
+   "effect": "core.pitch",
+   "name": "Pitch Shift",
+   "category": "Voice",
+   "description": "Moves your voice up or down without changing speed.",
+   "author": "built-in",
+   "version": 1,
+   "enabled": true,
+   "latency_ms": 17.5,
+   "params": [
+    {
+     "id": "semitones",
+     "name": "Semitones",
+     "min": -12.0,
+     "max": 12.0,
+     "default": -4.0,
+     "unit": "st",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": -9.0
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": 1.0
+    },
+    {
+     "id": "grain",
+     "name": "Grain",
+     "min": 15.0,
+     "max": 80.0,
+     "default": 35.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false,
+     "value": 35.0
+    }
+   ]
+  },
+  {
+   "uid": 4,
+   "effect": "core.drive",
+   "name": "Drive",
+   "category": "Tone",
+   "description": "Soft saturation up to full distortion.",
+   "author": "built-in",
+   "version": 1,
+   "enabled": true,
+   "latency_ms": 0.0,
+   "params": [
+    {
+     "id": "drive",
+     "name": "Drive",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": 0.55
+    },
+    {
+     "id": "tone",
+     "name": "Tone",
+     "min": 500.0,
+     "max": 12000.0,
+     "default": 4000.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false,
+     "value": 4000.0
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": 1.0
+    },
+    {
+     "id": "output",
+     "name": "Output",
+     "min": -24.0,
+     "max": 6.0,
+     "default": -4.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false,
+     "value": -4.0
+    }
+   ]
+  },
+  {
+   "uid": 5,
+   "effect": "core.reverb",
+   "name": "Reverb",
+   "category": "Space",
+   "description": "Room, hall and cave reverb.",
+   "author": "built-in",
+   "version": 1,
+   "enabled": true,
+   "latency_ms": 0.0,
+   "params": [
+    {
+     "id": "size",
+     "name": "Size",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.6,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": 0.8
+    },
+    {
+     "id": "damping",
+     "name": "Damping",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.4,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false,
+     "value": 0.4
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.3,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true,
+     "value": 0.25
+    }
+   ]
+  }
+ ],
+ "effects": [
+  {
+   "id": "core.autowah",
+   "name": "Auto-Wah",
+   "category": "Tone",
+   "description": "A filter that opens as you get louder (auto-wah).",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "sensitivity",
+     "name": "Sensitivity",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.6,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "base",
+     "name": "Base",
+     "min": 100.0,
+     "max": 1500.0,
+     "default": 300.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "range",
+     "name": "Range",
+     "min": 0.5,
+     "max": 5.0,
+     "default": 3.0,
+     "unit": "oct",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "q",
+     "name": "Resonance",
+     "min": 0.5,
+     "max": 12.0,
+     "default": 4.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.chorus",
+   "name": "Chorus",
+   "category": "Modulation",
+   "description": "Thickens your voice into several voices.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "rate",
+     "name": "Rate",
+     "min": 0.05,
+     "max": 5.0,
+     "default": 0.8,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "depth",
+     "name": "Depth",
+     "min": 0.5,
+     "max": 15.0,
+     "default": 6.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.compressor",
+   "name": "Compressor",
+   "category": "Dynamics",
+   "description": "Evens out loud and quiet parts so you sound steady.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "threshold",
+     "name": "Threshold",
+     "min": -60.0,
+     "max": 0.0,
+     "default": -20.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "ratio",
+     "name": "Ratio",
+     "min": 1.0,
+     "max": 20.0,
+     "default": 4.0,
+     "unit": ":1",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "attack",
+     "name": "Attack",
+     "min": 0.1,
+     "max": 100.0,
+     "default": 5.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "release",
+     "name": "Release",
+     "min": 10.0,
+     "max": 1000.0,
+     "default": 120.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "makeup",
+     "name": "Makeup",
+     "min": 0.0,
+     "max": 24.0,
+     "default": 6.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.crusher",
+   "name": "Crusher",
+   "category": "Character",
+   "description": "Fewer bits and a lower sample rate for a lo-fi, broken-connection sound.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "bits",
+     "name": "Bits",
+     "min": 2.0,
+     "max": 16.0,
+     "default": 8.0,
+     "unit": "",
+     "kind": {
+      "type": "int"
+     },
+     "primary": true
+    },
+    {
+     "id": "downsample",
+     "name": "Downsample",
+     "min": 1.0,
+     "max": 32.0,
+     "default": 4.0,
+     "unit": "\u00d7",
+     "kind": {
+      "type": "int"
+     },
+     "primary": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.denoise",
+   "name": "Noise Suppression",
+   "category": "Input",
+   "description": "Removes keyboard clatter, fans and background noise (RNNoise).",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "amount",
+     "name": "Amount",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.drive",
+   "name": "Drive",
+   "category": "Tone",
+   "description": "Soft saturation up to full distortion.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "drive",
+     "name": "Drive",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "tone",
+     "name": "Tone",
+     "min": 500.0,
+     "max": 12000.0,
+     "default": 4000.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "output",
+     "name": "Output",
+     "min": -24.0,
+     "max": 6.0,
+     "default": -4.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.echo",
+   "name": "Echo",
+   "category": "Time",
+   "description": "Repeats what you say.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "time",
+     "name": "Time",
+     "min": 10.0,
+     "max": 1000.0,
+     "default": 180.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "feedback",
+     "name": "Feedback",
+     "min": 0.0,
+     "max": 0.95,
+     "default": 0.35,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.35,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.eq3",
+   "name": "3-Band EQ",
+   "category": "Tone",
+   "description": "Bass, middle and treble.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "low",
+     "name": "Low",
+     "min": -15.0,
+     "max": 15.0,
+     "default": 0.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "mid",
+     "name": "Mid",
+     "min": -15.0,
+     "max": 15.0,
+     "default": 0.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "high",
+     "name": "High",
+     "min": -15.0,
+     "max": 15.0,
+     "default": 0.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "mid_freq",
+     "name": "Mid frequency",
+     "min": 200.0,
+     "max": 5000.0,
+     "default": 1000.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.filter",
+   "name": "Filter",
+   "category": "Tone",
+   "description": "Low-pass, high-pass or band-pass filter.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "mode",
+     "name": "Mode",
+     "min": 0.0,
+     "max": 2.0,
+     "default": 0.0,
+     "unit": "",
+     "kind": {
+      "type": "enum",
+      "options": [
+       "Low pass",
+       "High pass",
+       "Band pass"
+      ]
+     },
+     "primary": false
+    },
+    {
+     "id": "freq",
+     "name": "Frequency",
+     "min": 20.0,
+     "max": 20000.0,
+     "default": 2000.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "q",
+     "name": "Resonance",
+     "min": 0.3,
+     "max": 12.0,
+     "default": 0.707,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.flanger",
+   "name": "Flanger",
+   "category": "Modulation",
+   "description": "Jet-plane sweep.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "rate",
+     "name": "Rate",
+     "min": 0.05,
+     "max": 5.0,
+     "default": 0.3,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "depth",
+     "name": "Depth",
+     "min": 0.1,
+     "max": 8.0,
+     "default": 3.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "feedback",
+     "name": "Feedback",
+     "min": 0.0,
+     "max": 0.95,
+     "default": 0.6,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.freeze",
+   "name": "Freeze",
+   "category": "Performance",
+   "description": "While Hold is on, sustains the current sound forever.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "hold",
+     "name": "Hold",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0,
+     "unit": "",
+     "kind": {
+      "type": "bool"
+     },
+     "primary": true
+    },
+    {
+     "id": "level",
+     "name": "Level",
+     "min": 0.0,
+     "max": 1.5,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.gain",
+   "name": "Gain",
+   "category": "Utility",
+   "description": "Turns the level up or down.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "gain",
+     "name": "Gain",
+     "min": -24.0,
+     "max": 24.0,
+     "default": 0.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.gate",
+   "name": "Noise Gate",
+   "category": "Input",
+   "description": "Closes the mic below a threshold so keyboard and fan noise never get through.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "threshold",
+     "name": "Threshold",
+     "min": -80.0,
+     "max": 0.0,
+     "default": -48.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "attack",
+     "name": "Attack",
+     "min": 0.1,
+     "max": 50.0,
+     "default": 2.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "hold",
+     "name": "Hold",
+     "min": 0.0,
+     "max": 500.0,
+     "default": 40.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "release",
+     "name": "Release",
+     "min": 5.0,
+     "max": 1000.0,
+     "default": 120.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.harmonizer",
+   "name": "Harmonizer",
+   "category": "Voice",
+   "description": "Adds two pitch-shifted voices under yours, like a choir.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "voice1",
+     "name": "Voice 1",
+     "min": -12.0,
+     "max": 12.0,
+     "default": 4.0,
+     "unit": "st",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "voice2",
+     "name": "Voice 2",
+     "min": -12.0,
+     "max": 12.0,
+     "default": 7.0,
+     "unit": "st",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.limiter",
+   "name": "Limiter",
+   "category": "Dynamics",
+   "description": "Stops anything from going over the ceiling, so you never clip.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "ceiling",
+     "name": "Ceiling",
+     "min": -24.0,
+     "max": 0.0,
+     "default": -1.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "release",
+     "name": "Release",
+     "min": 5.0,
+     "max": 500.0,
+     "default": 60.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.phaser",
+   "name": "Phaser",
+   "category": "Modulation",
+   "description": "Swirling, spacey sweep.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "rate",
+     "name": "Rate",
+     "min": 0.05,
+     "max": 5.0,
+     "default": 0.4,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "depth",
+     "name": "Depth",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.8,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "feedback",
+     "name": "Feedback",
+     "min": 0.0,
+     "max": 0.9,
+     "default": 0.5,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.5,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.pitch",
+   "name": "Pitch Shift",
+   "category": "Voice",
+   "description": "Moves your voice up or down without changing speed.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "semitones",
+     "name": "Semitones",
+     "min": -12.0,
+     "max": 12.0,
+     "default": -4.0,
+     "unit": "st",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "grain",
+     "name": "Grain",
+     "min": 15.0,
+     "max": 80.0,
+     "default": 35.0,
+     "unit": "ms",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.radio_eq",
+   "name": "Radio EQ",
+   "category": "Tone",
+   "description": "Cuts lows and highs for a radio or headset sound.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "low_cut",
+     "name": "Low cut",
+     "min": 50.0,
+     "max": 2000.0,
+     "default": 420.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "high_cut",
+     "name": "High cut",
+     "min": 800.0,
+     "max": 12000.0,
+     "default": 3200.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "resonance",
+     "name": "Resonance",
+     "min": 0.5,
+     "max": 4.0,
+     "default": 0.9,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "output",
+     "name": "Output",
+     "min": -12.0,
+     "max": 18.0,
+     "default": 4.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    }
+   ]
+  },
+  {
+   "id": "core.reverb",
+   "name": "Reverb",
+   "category": "Space",
+   "description": "Room, hall and cave reverb.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "size",
+     "name": "Size",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.6,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "damping",
+     "name": "Damping",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.4,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": false
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.3,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.robot",
+   "name": "Robot",
+   "category": "Character",
+   "description": "Ring modulator: metallic robot voices.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "freq",
+     "name": "Frequency",
+     "min": 20.0,
+     "max": 1500.0,
+     "default": 90.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "mix",
+     "name": "Mix",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.shout",
+   "name": "Shout Drive",
+   "category": "Character",
+   "description": "Clean when you talk, distorted when you shout.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "threshold",
+     "name": "Kicks in at",
+     "min": -40.0,
+     "max": 0.0,
+     "default": -18.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "amount",
+     "name": "Max drive",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.7,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.stutter",
+   "name": "Stutter",
+   "category": "Performance",
+   "description": "While Hold is on, repeats the last slice of what you said. Bind Hold to a key.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "hold",
+     "name": "Hold",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0,
+     "unit": "",
+     "kind": {
+      "type": "bool"
+     },
+     "primary": true
+    },
+    {
+     "id": "length",
+     "name": "Length",
+     "min": 0.0,
+     "max": 3.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "enum",
+      "options": [
+       "1/16 s",
+       "1/8 s",
+       "1/4 s",
+       "1/2 s"
+      ]
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.tremolo",
+   "name": "Tremolo",
+   "category": "Modulation",
+   "description": "Pulses the volume up and down.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "rate",
+     "name": "Rate",
+     "min": 0.5,
+     "max": 20.0,
+     "default": 6.0,
+     "unit": "Hz",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "depth",
+     "name": "Depth",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.6,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "core.whisper",
+   "name": "Whisper",
+   "category": "Character",
+   "description": "Turns your voice into a whisper.",
+   "version": 1,
+   "author": "built-in",
+   "params": [
+    {
+     "id": "amount",
+     "name": "Amount",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 1.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "ext.test-gain",
+   "name": "Test Gain",
+   "category": "Extensions",
+   "description": "A starter code effect: gain and a tone control.",
+   "version": 1,
+   "author": "you",
+   "params": [
+    {
+     "id": "gain",
+     "name": "Gain",
+     "min": -24.0,
+     "max": 24.0,
+     "default": 0.0,
+     "unit": "dB",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    },
+    {
+     "id": "tone",
+     "name": "Darken",
+     "min": 0.0,
+     "max": 1.0,
+     "default": 0.0,
+     "unit": "",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  },
+  {
+   "id": "user.cave-demon",
+   "name": "Cave Demon",
+   "category": "My effects",
+   "description": "",
+   "version": 1,
+   "author": "you",
+   "params": [
+    {
+     "id": "k0_semitones",
+     "name": "Depth",
+     "min": -12.0,
+     "max": 12.0,
+     "default": -7.0,
+     "unit": "st",
+     "kind": {
+      "type": "float"
+     },
+     "primary": true
+    }
+   ]
+  }
+ ],
+ "buses": [],
+ "actions": [
+  {
+   "id": "voice.bypass",
+   "name": "Bypass effects (toggle)",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "voice.mute",
+   "name": "Mute mic (toggle)",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "voice.mute_hold",
+   "name": "Mute mic while held",
+   "module": "voice",
+   "hold": true
+  },
+  {
+   "id": "voice.next_preset",
+   "name": "Next preset",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.clean",
+   "name": "Preset: Clean",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.radio-pilot",
+   "name": "Preset: Radio Pilot",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.deep",
+   "name": "Preset: Deep",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.chipmunk",
+   "name": "Preset: Chipmunk",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.demon",
+   "name": "Preset: Demon",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.robot",
+   "name": "Preset: Robot",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.megaphone",
+   "name": "Preset: Megaphone",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.bad-connection",
+   "name": "Preset: Bad Connection",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.cathedral",
+   "name": "Preset: Cathedral",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "preset.echo-chamber",
+   "name": "Preset: Echo Chamber",
+   "module": "voice",
+   "hold": false
+  },
+  {
+   "id": "library.search",
+   "name": "Quick search (play a clip)",
+   "module": "library",
+   "hold": false
+  },
+  {
+   "id": "library.record",
+   "name": "Record a clip while held",
+   "module": "library",
+   "hold": true
+  },
+  {
+   "id": "library.record_toggle",
+   "name": "Record a clip (start / stop)",
+   "module": "library",
+   "hold": false
+  },
+  {
+   "id": "library.clip_that",
+   "name": "Clip that: save the last few seconds",
+   "module": "library",
+   "hold": false
+  },
+  {
+   "id": "library.stop",
+   "name": "Stop all clips",
+   "module": "library",
+   "hold": false
+  },
+  {
+   "id": "timewarp.hold.ff",
+   "name": "Time-Warp: Fast-forward (hold)",
+   "module": "timewarp",
+   "hold": true
+  },
+  {
+   "id": "timewarp.hold.slow",
+   "name": "Time-Warp: Slow-mo (hold)",
+   "module": "timewarp",
+   "hold": true
+  },
+  {
+   "id": "timewarp.hold.chip",
+   "name": "Time-Warp: Chipmunk rant (hold)",
+   "module": "timewarp",
+   "hold": true
+  },
+  {
+   "id": "timewarp.hold.rev",
+   "name": "Time-Warp: Backwards (hold)",
+   "module": "timewarp",
+   "hold": true
+  },
+  {
+   "id": "timewarp.replay",
+   "name": "Replay what I just said",
+   "module": "timewarp",
+   "hold": false
+  },
+  {
+   "id": "vocoder.toggle",
+   "name": "Vocoder: play / pause the song",
+   "module": "vocoder",
+   "hold": false
+  },
+  {
+   "id": "vocoder.restart",
+   "name": "Vocoder: restart the song",
+   "module": "vocoder",
+   "hold": false
+  },
+  {
+   "id": "vocoder.next",
+   "name": "Vocoder: next song",
+   "module": "vocoder",
+   "hold": false
+  },
+  {
+   "id": "vocoder.hold",
+   "name": "Vocoder: play while held",
+   "module": "vocoder",
+   "hold": true
+  },
+  {
+   "id": "ext.test-module.random",
+   "name": "Test Module: Random preset",
+   "module": "ext.test-module",
+   "hold": false
+  }
+ ],
+ "modules": [
+  {
+   "id": "library",
+   "name": "Library"
+  },
+  {
+   "id": "timewarp",
+   "name": "Time-Warp"
+  },
+  {
+   "id": "vocoder",
+   "name": "Vocoder"
+  }
+ ],
+ "engine": {
+  "running": false,
+  "error": null,
+  "warnings": [],
+  "input": "",
+  "send": null,
+  "monitor": null,
+  "sample_rate": 0
+ },
+ "data_dir": "D:\\Ditto\\data"
+}

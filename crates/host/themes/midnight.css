@@ -1,0 +1,26 @@
+/* Midnight: blue-black with a soft cyan accent. */
+:root {
+  --bg: #0E1219;
+  --rail: #0A0D13;
+  --surface: #151B25;
+  --surface-2: #1C2330;
+  --surface-3: #242C3B;
+  --sunken: #0A0D13;
+  --line: #222A37;
+  --line-2: #313B4C;
+  --line-3: #445064;
+  --text: #E4EAF3;
+  --text-2: #C2CBD8;
+  --muted: #8E99AA;
+  --text-3: #5F6A7B;
+  --accent: #6CC6D9;
+  --accent-ink: #0E1219;
+  --accent-soft: #A9E1EC;
+  --accent-tint: #13252C;
+  --info: #9AB8FF;
+  --info-tint: #161E33;
+  --warn: #F2C45B;
+  --warn-tint: #2A2414;
+  --danger: #FF6B5B;
+  --track: #283142;
+}

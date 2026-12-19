@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0D0E">
+<title>{{remote.title}}</title>
+<style>
+  @font-face { font-family: Barlow; font-weight: 400; src: url(/fonts/Barlow-400.woff2) format('woff2'); }
+  @font-face { font-family: Barlow; font-weight: 600; src: url(/fonts/Barlow-600.woff2) format('woff2'); }
+  @font-face { font-family: Barlow; font-weight: 700; src: url(/fonts/Barlow-700.woff2) format('woff2'); }
+  @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url(/fonts/BarlowSemiCondensed-700.woff2) format('woff2'); }
+  @font-face { font-family: 'Azeret Mono'; src: url(/fonts/AzeretMono.woff2) format('woff2'); }
+  :root {
+    --bg: #121314; --rail: #0C0D0E; --s1: #1A1B1D; --s2: #222326; --s3: #2B2C30; --line: #2A2B2F; --line2: #383A3F;
+    --text: #ECEDEF; --text2: #C9CBD0; --muted: #9A9DA4; --track: #313338;
+    --acc: #7FBF62; --tint: #1E271B; --ink: #121314; --danger: #E5675F; --warn: #E0B354;
+    --mono: 'Azeret Mono', ui-monospace, monospace; --disp: 'Barlow Semi Condensed', Barlow, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.35 Barlow, system-ui, sans-serif; scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  /* ---- layout: phone (tab bar at the bottom) by default, side rail when wide */
+  .app { display: grid; height: 100dvh; grid-template-rows: auto 1fr auto auto; grid-template-areas: "top" "main" "np" "tabs"; }
+  .top { grid-area: top; display: flex; flex-direction: column; gap: 12px; padding: max(14px, env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid var(--line); }
+  main { grid-area: main; overflow-y: auto; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  main > * { flex-shrink: 0; }
+  .np { grid-area: np; padding: 0 12px 8px; }
+  .tabs { grid-area: tabs; display: flex; border-top: 1px solid var(--line); background: var(--rail); padding: 4px 4px max(10px, env(safe-area-inset-bottom)); }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0; border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 600; }
+  .tab svg { width: 21px; height: 21px; }
+  .tab[aria-current="page"] { color: var(--acc); }
+  .rail-only { display: none; }
+
+  @media (min-width: 760px) {
+    .app { grid-template-columns: 220px 1fr; grid-template-rows: 1fr auto; grid-template-areas: "rail main" "rail np"; }
+    .top { grid-area: rail; border: 0; border-right: 1px solid var(--line); background: var(--rail); padding: 18px 14px; gap: 18px; }
+    .top .switches { order: 3; margin-top: auto; flex-direction: column; }
+    .top .switches .sw { flex: none; width: 100%; }
+    .tabs { grid-area: unset; position: static; }
+    .rail-only { display: flex; }
+    .phone-only { display: none !important; }
+    main { padding: 20px 28px; }
+    .np { padding: 0; }
+    .np .mini { display: none; }
+    .np .full { display: flex; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
+  }
+
+  /* ---- pieces */
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--acc); color: var(--ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .brand b { font: 700 20px/1 var(--disp); display: block; }
+  .conn { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .conn i { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+  .conn.off i { background: var(--danger); }
+  .switches { display: flex; gap: 8px; }
+  .sw { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1px solid var(--line2); background: var(--s1); font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+  .sw svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .sw[aria-pressed="true"].red { background: var(--danger); border-color: var(--danger); color: var(--ink); }
+  .sw[aria-pressed="true"].amber { background: var(--warn); border-color: var(--warn); color: var(--ink); }
+  .rail-tabs { flex-direction: column; gap: 2px; }
+  .rail-tab { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--text2); font-weight: 600; text-align: left; }
+  .rail-tab svg { width: 18px; height: 18px; }
+  .rail-tab[aria-current="page"] { background: var(--s2); color: var(--acc); }
+  h1 { margin: 0; font: 700 26px/1.1 var(--disp); }
+  h2 { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .search { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--s1); color: var(--muted); }
+  .search svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chip { flex-shrink: 0; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); background: none; color: var(--text2); font-weight: 600; font-size: 13px; }
+  .chip[aria-pressed="true"] { border-color: var(--acc); background: var(--tint); color: var(--acc); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pad { min-height: 78px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--s1); text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; user-select: none; touch-action: manipulation; min-width: 0; }
+  /* No long-press menu, text selection or callout on held buttons. */
+  .pad, .sw, .tab, .rail-tab, .chip, .btn, .song { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .pad .k { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .pad .k svg { width: 11px; height: 11px; }
+  .pad b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pad.on, .pad.down { border-color: var(--acc); background: var(--tint); }
+  .pad.on .k, .pad.down .k { color: var(--acc); }
+  .pad:active { transform: scale(.98); }
+  .msg { color: var(--muted); text-align: center; padding: 30px 10px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line2); background: none; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 7px; }
+  .btn svg { width: 12px; height: 12px; }
+  .btn.danger { color: var(--danger); border-color: #E5675F70; }
+  .bar { position: relative; height: 6px; border-radius: 3px; background: var(--track); flex: 1; min-width: 40px; }
+  .bar.seek { cursor: pointer; touch-action: none; }
+  .bar.seek::before { content: ''; position: absolute; inset: -12px 0; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--acc); }
+  .mono { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  /* now playing */
+  .mini { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line2); }
+  .mini .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .mini .t span { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini .bar, .deck .bar { flex: none; }
+  .mini .t em { font-style: normal; color: var(--muted); font-weight: 500; }
+  .full { display: none; flex-direction: column; gap: 8px; border-top: 1px solid var(--line2); background: var(--s1); padding: 12px 28px; }
+  .np-row { display: grid; grid-template-columns: minmax(80px, 240px) 1fr auto auto; gap: 12px; align-items: center; }
+  .np-row b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line2); background: none; display: inline-flex; align-items: center; justify-content: center; }
+  .icon svg { width: 11px; height: 11px; }
+  /* vocoder */
+  .deck { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line); }
+  .deck .row { flex-wrap: nowrap; }
+  .play { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--acc); color: var(--ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .play svg { width: 18px; height: 18px; }
+  .song { min-height: 52px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--s1); text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .song[aria-pressed="true"] { border-color: var(--acc); background: var(--tint); color: var(--acc); }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg></span>
+      <div><b>Ditto</b><span class="conn" id="conn"><i></i><span id="conn-text">{{remote.connecting}}</span></span></div>
+    </div>
+    <div class="switches">
+      <button class="sw red" id="sw-all" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>{{remote.mute_all}}</span></button>
+      <button class="sw red" id="sw-mic" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>{{remote.mute_mic}}</span></button>
+      <button class="sw amber" id="sw-clean" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>{{remote.clean_voice}}</span></button>
+    </div>
+    <nav class="rail-tabs rail-only" aria-label="{{remote.sections}}" id="rail-tabs"></nav>
+  </div>
+  <main id="main" aria-live="polite"><p class="msg">{{remote.loading}}</p></main>
+  <div class="np" id="np" hidden>
+    <div class="mini" id="np-mini"></div>
+    <div class="full" id="np-full"></div>
+  </div>
+  <nav class="tabs phone-only" aria-label="{{remote.sections}}" id="tabs"></nav>
+</div>
+<script>
+  const token = new URLSearchParams(location.search).get('token') || '';
+  const api = (path, opts) => fetch(path + (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token), { cache: 'no-store', ...opts })
+    .then(async (r) => { const j = await r.json().catch(() => ({})); return r.ok ? j : Promise.reject(Object.assign(new Error(j.error || r.status), { status: r.status })); });
+  const post = (path) => api(path, { method: 'POST' });
+  // Text from Ditto's strings file, filled in when the page is served.
+  const T = {
+    voice: {{json:remote.tab_voice}}, sounds: {{json:remote.tab_sounds}}, timewarp: {{json:remote.tab_timewarp}}, vocoder: {{json:remote.tab_vocoder}},
+    presets: {{json:remote.presets}}, all: {{json:remote.all}}, favorites: {{json:remote.favorites}}, pads: {{json:remote.pads}}, clips: {{json:remote.clips}},
+    search: {{json:remote.search_sounds}}, nothing: {{json:remote.nothing_matches}}, noClips: {{json:remote.no_clips}}, noPresets: {{json:remote.no_presets}},
+    hold: {{json:remote.hold}}, holdHint: {{json:remote.hold_hint}}, replay: {{json:remote.replay_last}}, stop: {{json:remote.stop}}, stopAll: {{json:remote.stop_all}},
+    noSlots: {{json:remote.no_bindings}}, songs: {{json:remote.songs}}, noSongs: {{json:remote.no_songs}}, noSong: {{json:remote.no_song}},
+    play: {{json:remote.play}}, pause: {{json:remote.pause}}, more: {{json:remote.and_more}}, onlyYou: {{json:remote.only_you}},
+    connected: {{json:remote.connected}}, offline: {{json:remote.offline}}, refused: {{json:remote.refused}}, other: {{json:remote.other}},
+  };
+  const ICON = {
+    voice: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    sounds: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    timewarp: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+    vocoder: '<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
+    pause: '<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    hold: '<path d="M8 13V5a2 2 0 0 1 4 0v6M12 11V4a2 2 0 0 1 4 0v7M16 10a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.5L4 14a2 2 0 0 1 3.4-2L8 13"/>',
+  };
+  const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+  // Builds an element: el('button.pad', { onclick }, child, 'text').
+  function el(sel, props, ...kids) {
+    if (props == null || typeof props !== 'object' || props instanceof Node || Array.isArray(props)) { kids.unshift(props); props = {}; }
+    const [tag, ...cls] = sel.split('.');
+    const e = document.createElement(tag);
+    if (cls.length) e.className = cls.join(' ');
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'html') e.innerHTML = v; // only our own icons
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+    return e;
+  }
+  const fmt = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
+  const TABS = ['voice', 'sounds', 'timewarp', 'vocoder'];
+  const ui = { tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : (localStorage.getItem('ditto.tab') || 'sounds'), state: null, filter: localStorage.getItem('ditto.filter') || '', q: '', sounds: null, presetCat: '' };
+
+  // ---- actions
+  const action = (id, pressed = true) => post('/api/action/' + encodeURIComponent(id) + '?pressed=' + (pressed ? 1 : 0)).then(poll).catch(fail);
+  const command = (cmd, args = {}) => post('/api/do/' + cmd + '?' + new URLSearchParams(args)).then(poll).catch(fail);
+  function fail(e) { if (e?.status === 401) showMsg(T.refused); }
+  function holdable(btn, id) {
+    const up = () => { if (btn.classList.contains('down')) { btn.classList.remove('down'); action(id, false); } };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); btn.classList.add('down'); action(id, true); });
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Android starts its long-press (and its buzz) from the touch itself.
+    btn.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  }
+  document.getElementById('sw-all').onclick = () => action('app.mute_all');
+  document.getElementById('sw-mic').onclick = () => action('voice.mute');
+  document.getElementById('sw-clean').onclick = () => action('voice.bypass');
+
+  // ---- tabs
+  function drawTabs() {
+    const mk = (cls) => TABS.map((k) => el(`button.${cls}`, { 'aria-current': ui.tab === k ? 'page' : 'false', onclick: () => go(k), html: svg(k) + `<span>${T[k]}</span>` }));
+    document.getElementById('tabs').replaceChildren(...mk('tab'));
+    document.getElementById('rail-tabs').replaceChildren(...mk('rail-tab'));
+  }
+  function go(tab) { ui.tab = tab; localStorage.setItem('ditto.tab', tab); history.replaceState(null, '', location.pathname + location.search + '#' + tab); drawTabs(); draw(); document.getElementById('main').scrollTop = 0; }
+  function showMsg(text) { document.getElementById('main').replaceChildren(el('p.msg', text)); }
+
+  // ---- pages
+  function draw() {
+    const s = ui.state;
+    if (!s) return;
+    const main = document.getElementById('main');
+    const keep = document.activeElement?.id === 'q';
+    main.replaceChildren(...({ voice: voicePage, sounds: soundsPage, timewarp: warpPage, vocoder: vocoderPage }[ui.tab])(s));
+    if (keep) { const q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  }
+  function head(title, extra) { return el('div.head', el('h1', title), extra); }
+  function voicePage(s) {
+    const cats = [...new Set(s.presets.map((p) => p.category || T.other))];
+    const shown = s.presets.filter((p) => !ui.presetCat || (p.category || T.other) === ui.presetCat);
+    return [head(T.presets),
+      cats.length > 1 ? el('div.chips', [['', T.all], ...cats.map((c) => [c, c])].map(([v, l]) => el('button.chip', { 'aria-pressed': String(ui.presetCat === v), onclick: () => { ui.presetCat = v; draw(); } }, l))) : null,
+      shown.length ? el('div.grid', shown.map((p) => el('button.pad', { class: `pad${p.id === s.active_preset ? ' on' : ''}`, 'aria-pressed': String(p.id === s.active_preset), onclick: () => action('preset.' + p.id) },
+        el('span.k', p.category || T.other), el('b', p.name)))) : el('p.msg', T.noPresets)];
+  }
+  function soundsPage(s) {
+    const cols = Array.isArray(s.collections) ? s.collections : [];
+    const filters = [...cols.map((c) => ['col:' + c.id, c.name]), ['favorites', T.favorites], ['all', T.all]];
+    if (!filters.some(([v]) => v === ui.filter)) ui.filter = filters[0][0];
+    const playingIds = new Set((s.playing || []).map((p) => p.clip));
+    const voiceOf = (id) => (s.playing || []).find((p) => p.clip === id)?.voice;
+    const pad = (c) => el('button.pad', { class: `pad${playingIds.has(c.id) ? ' on' : ''}`, onclick: () => playingIds.has(c.id) ? command('library.stop', { voice: voiceOf(c.id) }) : command('library.play', { id: c.id }) },
+      el('span.k', { html: `${c.kind || ''}${svg(playingIds.has(c.id) ? 'stop' : 'play')}` }), el('b', c.title || '—'));
+    const search = el('label.search', { html: svg('search') });
+    const input = el('input', { id: 'q', type: 'search', placeholder: T.search, 'aria-label': T.search, value: ui.q });
+    input.addEventListener('input', () => { ui.q = input.value; loadSounds(); });
+    search.append(input);
+    const out = [head(T.sounds, search), el('div.chips', filters.map(([v, l]) => el('button.chip', { 'aria-pressed': String(ui.filter === v), onclick: () => { ui.filter = v; localStorage.setItem('ditto.filter', v); ui.sounds = null; draw(); loadSounds(); } }, l)))];
+    const data = ui.sounds;
+    if (!data) { out.push(el('p.msg', '…')); if (!ui.loading) loadSounds(); return out; }
+    const pads = (data.pads || []).slice().sort((a, b) => a.pad - b.pad);
+    if (pads.length && !ui.q) out.push(el('h2', T.pads), el('div.grid', pads.map(pad)));
+    const padIds = new Set(pads.map((p) => p.id));
+    const rest = (data.items || []).filter((c) => ui.q || !padIds.has(c.id));
+    if (rest.length) out.push(pads.length && !ui.q ? el('h2', T.clips) : null, el('div.grid', rest.map(pad)));
+    if (!pads.length && !rest.length) out.push(el('p.msg', ui.q ? T.nothing : T.noClips));
+    return out;
+  }
+  let soundsTimer = 0;
+  function loadSounds() {
+    clearTimeout(soundsTimer);
+    soundsTimer = setTimeout(async () => {
+      ui.loading = true;
+      try { ui.sounds = await api('/api/sounds?' + new URLSearchParams({ filter: ui.filter, q: ui.q })); } catch (e) { fail(e); }
+      ui.loading = false;
+      if (ui.tab === 'sounds') draw();
+    }, ui.q ? 150 : 0);
+  }
+  function warpPage(s) {
+    const w = s.timewarp || {};
+    const slots = w.slots || [];
+    const grid = el('div.grid', slots.map((sl) => { const b = el('button.pad', el('span.k', { html: `${T.hold}${svg('hold')}` }), el('b', sl.name)); holdable(b, 'timewarp.hold.' + sl.id); return b; }));
+    return [head(T.timewarp), el('p.mono', { style: 'margin:0;font-family:inherit;font-size:13px' }, T.holdHint),
+      slots.length ? grid : el('p.msg', T.noSlots),
+      el('div.row', el('button.btn', { onclick: () => command('timewarp.replay'), html: svg('play') + `<span>${T.replay.replace('{secs}', Math.round(w.replay_secs || 30))}</span>` }),
+        w.stoppable ? el('button.btn.danger', { onclick: () => command('timewarp.stop'), html: svg('stop') + `<span>${T.stop}</span>` }) : null)];
+  }
+  function vocoderPage(s) {
+    const v = s.vocoder || {};
+    const song = (v.songs || []).find((x) => x.id === v.song);
+    const pct = v.secs ? Math.min(100, (v.pos / v.secs) * 100) : 0;
+    const bar = el('div.bar', { role: 'slider', 'aria-label': song?.title || '', style: 'height:10px;cursor:pointer' }, el('i', { style: `width:${pct}%` }));
+    bar.addEventListener('click', (e) => { if (!v.secs) return; const r = bar.getBoundingClientRect(); command('vocoder.seek', { secs: ((e.clientX - r.left) / r.width) * v.secs }); });
+    const deck = el('div.deck',
+      el('div.row', el('button.play', { 'aria-label': v.playing ? T.pause : T.play, disabled: !song, onclick: () => command('vocoder.toggle'), html: svg(v.playing ? 'pause' : 'play') }),
+        el('div', { style: 'flex:1;min-width:0' }, el('b', { style: 'display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, song?.title || T.noSong), el('span.mono', `${fmt(v.pos)} / ${fmt(v.secs)}`))),
+      bar);
+    const list = (v.songs || []).map((x) => el('button.song', { 'aria-pressed': String(x.id === v.song), onclick: () => command('vocoder.select', { id: x.id }) }, el('span', x.title), el('span.mono', fmt(x.secs))));
+    return [head(T.vocoder), deck, el('h2', T.songs), list.length ? el('div.list', list) : el('p.msg', T.noSongs)];
+  }
+
+  // ---- now playing: a strip on phones, a panel when wide
+  // A progress bar you can tap or drag along to jump within the sound.
+  function seekBar(p, style) {
+    const fill = el('i', { style: `width:${Math.min(100, (p.pos / Math.max(p.len, 0.01)) * 100)}%` });
+    const bar = el('div.bar.seek', { role: 'slider', 'aria-label': p.title, 'aria-valuemin': 0, 'aria-valuemax': Math.round(p.len), 'aria-valuenow': Math.round(p.pos), tabindex: 0, style }, fill);
+    const at = (e) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+    bar.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      ui.seeking = true;
+      const move = (ev) => { fill.style.width = `${at(ev) * 100}%`; };
+      move(e);
+      bar.onpointermove = move;
+      bar.onpointerup = bar.onpointercancel = (ev) => {
+        bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
+        ui.seeking = false;
+        command('library.seek', { voice: p.voice, secs: at(ev) * p.len });
+      };
+    });
+    bar.addEventListener('keydown', (e) => {
+      const step = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : 0;
+      if (step) { e.preventDefault(); command('library.seek', { voice: p.voice, secs: Math.max(0, p.pos + step) }); }
+    });
+    return bar;
+  }
+  function drawPlaying(list) {
+    if (ui.seeking) return; // don't redraw under a finger mid-drag
+    const box = document.getElementById('np');
+    box.hidden = !list.length;
+    if (!list.length) return;
+    const first = list[0];
+    const stopAll = () => command('library.stop');
+    document.getElementById('np-mini').replaceChildren(
+      el('div.t', el('span', first.title, list.length > 1 ? el('em', ' ' + T.more.replace('{count}', list.length - 1)) : null), seekBar(first, 'height:8px')),
+      el('button.btn', { onclick: stopAll, html: svg('stop') + `<span>${list.length > 1 ? T.stopAll : T.stop}</span>` }));
+    document.getElementById('np-full').replaceChildren(...list.map((p) => el('div.np-row',
+      el('b', p.title, p.preview ? el('span.mono', ' · ' + T.onlyYou) : null),
+      seekBar(p, 'height:10px'),
+      el('span.mono', `${fmt(p.pos)} / ${fmt(p.len)}`),
+      el('button.icon', { 'aria-label': T.stop + ' ' + p.title, onclick: () => command('library.stop', { voice: p.voice }), html: svg('stop') }))),
+      list.length > 1 ? el('div.row', { style: 'justify-content:flex-end' }, el('button.btn', { onclick: stopAll, html: svg('stop') + `<span>${T.stopAll}</span>` })) : '');
+  }
+
+  // ---- state, kept fresh by polling (faster while something plays)
+  let last = '';
+  async function poll() {
+    try {
+      const s = await api('/api/remote');
+      ui.state = s;
+      setConn(true);
+      const st = s.status || {};
+      document.getElementById('sw-all').setAttribute('aria-pressed', String(!!st.silenced));
+      document.getElementById('sw-mic').setAttribute('aria-pressed', String(!!st.muted));
+      document.getElementById('sw-clean').setAttribute('aria-pressed', String(!!st.bypass));
+      drawPlaying(s.playing || []);
+      // Redraw the page only when what it shows changed (not for positions).
+      const sig = JSON.stringify([s.presets, s.active_preset, s.collections, (s.playing || []).map((p) => p.clip), s.timewarp, s.vocoder?.songs, s.vocoder?.song, s.vocoder?.playing, ui.tab === 'vocoder' ? Math.floor(s.vocoder?.pos || 0) : 0]);
+      if (sig !== last) { last = sig; draw(); }
+    } catch (e) {
+      if (e?.status === 401) { setConn(false); showMsg(T.refused); } else setConn(false);
+    }
+  }
+  function setConn(ok) {
+    document.getElementById('conn').classList.toggle('off', !ok);
+    document.getElementById('conn-text').textContent = ok ? T.connected : T.offline;
+  }
+  (function loop() { poll().finally(() => setTimeout(loop, (ui.state?.playing?.length || ui.state?.vocoder?.playing) ? 500 : 1500)); })();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  drawTabs();
+</script>
+</body>
+</html>

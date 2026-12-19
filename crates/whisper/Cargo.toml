@@ -1,0 +1,15 @@
+[package]
+name = "ditto-whisper"
+description = "Local speech-to-text (whisper.cpp) for naming clips and trigger phrases"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+links = "ditto_whisper"
+
+[dependencies]
+ditto-strings.workspace = true
+anyhow.workspace = true
+
+[build-dependencies]
+cmake = "0.1"
+cc = "1"

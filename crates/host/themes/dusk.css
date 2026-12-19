@@ -1,0 +1,26 @@
+/* Dusk: muted violet with a lilac accent. */
+:root {
+  --bg: #15121B;
+  --rail: #100E15;
+  --surface: #1D1925;
+  --surface-2: #25202F;
+  --surface-3: #2E2839;
+  --sunken: #100E15;
+  --line: #2C2636;
+  --line-2: #3D3549;
+  --line-3: #51475F;
+  --text: #ECE6F5;
+  --text-2: #CBC3DA;
+  --muted: #9E95AF;
+  --text-3: #6A6279;
+  --accent: #B7A4FF;
+  --accent-ink: #15121B;
+  --accent-soft: #D7CCFF;
+  --accent-tint: #241E35;
+  --info: #7FD3C8;
+  --info-tint: #142422;
+  --warn: #F2C45B;
+  --warn-tint: #2A2316;
+  --danger: #FF6B7A;
+  --track: #342D40;
+}

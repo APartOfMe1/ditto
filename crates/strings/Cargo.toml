@@ -1,0 +1,9 @@
+[package]
+name = "ditto-strings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Ditto's text: every message, looked up by key from apps/ditto/ui/strings/en.json."
+
+[dependencies]
+serde_json.workspace = true

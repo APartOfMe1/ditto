@@ -1,0 +1,1 @@
+whisper.cpp (MIT) vendored from whisper-rs-sys 0.11.1. See LICENSE.

@@ -1,0 +1,26 @@
+/* OLED: true black, high contrast. Pixels that are off use no power. */
+:root {
+  --bg: #000000;
+  --rail: #000000;
+  --surface: #0B0B0B;
+  --surface-2: #141414;
+  --surface-3: #1D1D1D;
+  --sunken: #000000;
+  --line: #1E1E1E;
+  --line-2: #2C2C2C;
+  --line-3: #3D3D3D;
+  --text: #F5F5F5;
+  --text-2: #D6D6D6;
+  --muted: #A0A0A0;
+  --text-3: #6A6A6A;
+  --accent: #8ED16E;
+  --accent-ink: #000000;
+  --accent-soft: #C0E8AC;
+  --accent-tint: #0F1A0A;
+  --info: #7FC8F8;
+  --info-tint: #0A141C;
+  --warn: #F2B84B;
+  --warn-tint: #1C160A;
+  --danger: #FF5A47;
+  --track: #222222;
+}

@@ -1,0 +1,25 @@
+[package]
+name = "ditto"
+description = "Ditto — real-time voice changer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ditto-strings.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ditto-engine.workspace = true
+ditto-effects.workspace = true
+ditto-host.workspace = true
+ditto-modules.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+rfd = "0.14"
+tauri-plugin-single-instance = "2"
+
+[dev-dependencies]
+tempfile = "3"

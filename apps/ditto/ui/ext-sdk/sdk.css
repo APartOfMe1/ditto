@@ -1,0 +1,29 @@
+/* Ditto's look for extension pages. Colours follow the active theme. */
+@font-face { font-family: 'Barlow'; font-weight: 400; src: url(/_ditto/fonts/Barlow-400.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; src: url(/_ditto/fonts/Barlow-500.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600; src: url(/_ditto/fonts/Barlow-600.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 700 900; src: url(/_ditto/fonts/Barlow-700.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url(/_ditto/fonts/BarlowSemiCondensed-600.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700 900; src: url(/_ditto/fonts/BarlowSemiCondensed-700.woff2) format('woff2'); }
+@font-face { font-family: 'Azeret Mono'; font-weight: 400 700; src: url(/_ditto/fonts/AzeretMono.woff2) format('woff2'); }
+:root {
+  --bg: #121314; --surface: #1A1B1D; --surface-2: #222326; --line: #383A3F;
+  --text: #ECEDEF; --text-2: #C9CBD0; --muted: #9A9DA4; --accent: #7FBF62; --accent-ink: #121314;
+  --radius: 10px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; color: var(--text); font: 14px/1.5 Barlow, "Segoe UI", system-ui, sans-serif; scrollbar-width: none; }
+body { padding: 4px 2px 24px; }
+::-webkit-scrollbar { display: none; }
+h1, h2, h3 { font-family: "Barlow Semi Condensed", Barlow, sans-serif; font-weight: 700; margin: 0 0 8px; }
+h1 { font-size: 30px; } h2 { font-size: 22px; }
+.muted { color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 12px 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+input, select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+input:focus, select:focus, textarea:focus, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+code, .mono { font-family: "Azeret Mono", Consolas, monospace; }

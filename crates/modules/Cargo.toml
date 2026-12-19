@@ -1,0 +1,24 @@
+[package]
+name = "ditto-modules"
+description = "Ditto's built-in modules: Voice Library, Time-Warp, Vocoder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ditto-strings.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rtrb.workspace = true
+ditto-engine.workspace = true
+ditto-host.workspace = true
+symphonia = { version = "0.5", default-features = false, features = ["wav", "pcm", "mp3", "vorbis", "ogg", "flac"] }
+rfd = "0.14"
+ditto-whisper.workspace = true
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+midly = "0.5"
+
+[dev-dependencies]
+tempfile = "3"
