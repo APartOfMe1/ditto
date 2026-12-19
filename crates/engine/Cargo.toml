@@ -15,6 +15,7 @@ serde.workspace = true
 # new crates, only features.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.54", features = [
+  "implement",
   "Win32_Foundation",
   "Win32_Media_Audio",
   "Win32_System_Com",
@@ -23,4 +24,9 @@ windows = { version = "0.54", features = [
   "Win32_Security",
   "Win32_Devices_FunctionDiscovery",
   "Win32_UI_Shell_PropertiesSystem",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Diagnostics_ToolHelp",
 ] }
+# The `implement` macro (app capture's completion handler) expands to windows_core paths.
+windows-core = "0.54"

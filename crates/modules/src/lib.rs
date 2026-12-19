@@ -2,6 +2,7 @@
 
 pub mod audio;
 pub mod library;
+pub mod media;
 pub mod speech;
 pub mod timewarp;
 pub mod vocoder;
@@ -15,6 +16,7 @@ pub fn register_all(host: &mut Host) {
     host.add_module(Box::new(library::Library::open(root)));
     host.add_module(Box::new(timewarp::TimeWarp::new()));
     host.add_module(Box::new(vocoder::Vocoder::open(host.data.path("songs"))));
+    host.add_module(Box::new(media::Media::new()));
 }
 
 /// Two nodes sharing one bus (e.g. a player and a mic tap).

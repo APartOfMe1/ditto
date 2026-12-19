@@ -5,9 +5,11 @@
 //! audio crosses streams through lock-free ring buffers.
 
 pub mod chain;
+pub mod drift;
 pub mod effect;
 pub mod graph;
 pub mod io;
+pub mod loopback;
 pub mod params;
 pub mod resample;
 pub mod stats;

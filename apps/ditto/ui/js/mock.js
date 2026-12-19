@@ -9,6 +9,7 @@ export function registerMock(module, handler) {
 async function load() {
   if (!state) {
     await import('../dev/library-mock.js');
+    await import('../dev/media-mock.js');
     state = await (await fetch('dev/state.json')).json();
     if (!state.buses.length) {
       state.buses = [
@@ -17,6 +18,8 @@ async function load() {
         { id: 'vocoder', name: 'Vocoder', gain_db: -6, mute: false, to_mic: true, to_ear: true },
         { id: 'timewarp', name: 'Time-Warp', gain_db: 0, mute: false, to_mic: true, to_ear: false },
         { id: 'vocoder.music', name: 'Song', gain_db: -3, mute: false, to_mic: false, to_ear: true },
+        { id: 'media', name: 'App audio', gain_db: 0, mute: false, to_mic: true, to_ear: false },
+        { id: 'media_yt', name: 'YouTube', gain_db: -6, mute: false, to_mic: true, to_ear: true },
         { id: 'preview', name: 'Previews (only you)', gain_db: 0, mute: false, to_mic: false, to_ear: true },
       ];
     }

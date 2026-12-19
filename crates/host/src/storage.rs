@@ -129,8 +129,11 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
         let e = e?;
         let dst = to.join(e.file_name());
         if e.file_type()?.is_dir() {
-            if e.file_name() == "webview" {
-                continue; // browser cache: recreated on demand
+            if e.file_name() == "webview" || e.file_name() == "media-cache" {
+                continue; // caches: recreated on demand
+            }
+            if e.file_name() == "browser-profile-PRIVATE" {
+                continue; // sign-ins stay where they are, never copied anywhere
             }
             copy_dir(&e.path(), &dst)?;
         } else {

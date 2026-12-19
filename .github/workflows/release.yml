@@ -46,12 +46,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = @'
-          **Download `ditto-TAG-windows-x64.exe`.** It is the whole app: no installer, nothing else to copy.
+          **Download `ditto-TAG-windows-x64.exe`.**
 
           - Install [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (free) and set Discord's input to **CABLE Output** so others hear your changed voice.
           - Needs the WebView2 runtime, already part of Windows 11 and current Windows 10.
-          - Your settings, clips and models go in `%LOCALAPPDATA%\Ditto` (Settings › Storage can move them). For a portable copy, put a folder named `data` next to the exe.
-          - The exe isn't signed, so Windows SmartScreen may warn once: More info › Run anyway.
+          - Your settings, clips and models go in `%LOCALAPPDATA%\Ditto` (Settings > Storage can move them). For a portable copy, put a folder named `data` next to the exe.
           '@
           $notes = $notes.Replace("TAG", $env:TAG)
           gh release create $env:TAG "ditto-$env:TAG-windows-x64.exe" --title "Ditto $env:TAG" --notes $notes --generate-notes

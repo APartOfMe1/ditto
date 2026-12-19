@@ -17,9 +17,14 @@ ditto-engine.workspace = true
 ditto-effects.workspace = true
 ditto-host.workspace = true
 ditto-modules.workspace = true
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon", "unstable"] }
 rfd = "0.14"
 tauri-plugin-single-instance = "2"
+
+[target.'cfg(windows)'.dependencies]
+# Same versions Tauri's WebView2 layer uses (for the Media browser's hooks).
+webview2-com = "0.38"
+windows = { version = "0.61", features = ["Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile = "3"

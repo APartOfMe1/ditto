@@ -18,7 +18,7 @@ ditto.openSettings = (section) => {
 const SECTIONS = [
   ['audio', t('settings.audio')],
   ['hotkeys', t('settings.hotkeys')],
-  ['storage', t('settings.storage')],
+  ['storage', t('settings.storage_and_browser')],
   ['appearance', t('settings.appearance')],
   ['app', t('settings.app_startup')],
 ];
@@ -132,6 +132,8 @@ async function storageSection(box, snap) {
     h('p.muted', { style: { margin: 0, fontSize: '13px' } }, t('settings.ditto_is_portable_no_installer')),
     h('div.usage-bar', usage.filter(([, b]) => b > 0).map(([, b], i) => h('span', { style: { flex: String(b / total), background: colors[i % colors.length] } }))),
     h('div.usage-legend', usage.map(([n, b], i) => h('span', h('i', { style: { background: colors[i % colors.length] } }), `${n} ${fmt(b)}`)))));
+  // Cards other pages add here (the built-in browser's sign-ins).
+  for (const card of ditto.storageCards ?? []) await card(box, snap);
 }
 
 const BUILTIN_THEMES = ['studio', 'midnight', 'dusk', 'oled', 'phosphor', 'paper'];

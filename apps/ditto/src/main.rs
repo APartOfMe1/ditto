@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
+mod browser;
 mod ext_api;
 mod remote;
 mod tray;
@@ -173,6 +174,9 @@ fn main() {
         eprintln!("audio: {e:#}");
     }
     let webview_dir = host.data.path("webview");
+    let browser_profile = host.data.path(browser::PROFILE);
+    let browser_extensions = host.data.path("browser-extensions");
+    browser::wipe_if_asked(&host, &browser_profile);
     let start_hidden = host.settings.start_minimized || args.iter().any(|a| a == "--minimized");
     let host = Arc::new(Mutex::new(host));
 
@@ -181,7 +185,18 @@ fn main() {
         // instead (two would fight over the mic, the cable and the remote's port).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .manage(AppState { host: host.clone() })
-        .invoke_handler(tauri::generate_handler![call, pick_path])
+        .manage(browser::BrowserState { host: host.clone(), profile: browser_profile, extensions: browser_extensions })
+        .invoke_handler(tauri::generate_handler![
+            call,
+            pick_path,
+            browser::browser_show,
+            browser::browser_hide,
+            browser::browser_go,
+            browser::browser_nav,
+            browser::browser_url,
+            browser::browser_wipe,
+            browser::open_external
+        ])
         .register_uri_scheme_protocol("dext", {
             let host = host.clone();
             move |_ctx, req| {
@@ -284,6 +299,18 @@ fn main() {
                     for (name, payload) in events {
                         if name == "overlay:open" {
                             open_overlay(&handle, payload);
+                            continue;
+                        }
+                        if name == "browser:open" {
+                            browser::open(&handle, &payload);
+                            continue;
+                        }
+                        if name == "browser:restart" {
+                            browser::sync_extensions(&handle);
+                            continue;
+                        }
+                        if name == "browser:control" {
+                            browser::media_control(&handle, &payload);
                             continue;
                         }
                         if name == "remote:restart" {
