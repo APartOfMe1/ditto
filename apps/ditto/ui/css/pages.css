@@ -102,6 +102,14 @@
 .editor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 18px; }
 .take-row { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 8px; }
 .take-row.best { background: var(--surface-2); }
+.trim-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line-2, var(--line)); border-radius: 10px; }
+.trim-view { position: relative; height: 64px; border-radius: 6px; background: var(--surface-2); touch-action: none; user-select: none; }
+.trim-view .wave, .trim-view .wave svg { display: block; width: 100%; height: 100%; }
+.trim-shade { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--bg, #000) 70%, transparent); pointer-events: none; }
+.trim-handle { position: absolute; top: -4px; bottom: -4px; width: 12px; margin-left: -6px; cursor: ew-resize; }
+.trim-handle::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--accent); border-radius: 1px; }
+.trim-handle::after { content: ""; position: absolute; left: 1px; top: 50%; width: 10px; height: 18px; margin-top: -9px; background: var(--accent); border-radius: 3px; }
+.trim-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
 .lib-right { display: flex; flex-direction: column; gap: var(--gap); }
 .drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
@@ -163,6 +171,11 @@ body[data-player="page"] .page-body { padding-bottom: 110px; }
 .pad { aspect-ratio: 1.25; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 8px; text-align: left; overflow: hidden; }
 .pad:hover { border-color: var(--line-3); }
 .pad:active, .pad.playing { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.pad[data-color]:not(.playing) { background: color-mix(in srgb, var(--pad-color) 22%, var(--surface-2)); border-color: color-mix(in srgb, var(--pad-color) 55%, var(--line-2)); }
+.pad[data-color]:not(.playing):hover { border-color: var(--pad-color); }
+.pad-page-name { all: unset; cursor: text; font-size: 12px; font-weight: 600; color: var(--text-2, var(--muted)); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pad-page-name:hover { color: var(--text); }
+.pad-page-name:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
 .pad.empty { border-style: dashed; background: transparent; color: var(--muted); align-items: center; justify-content: center; }
 .pad-title { font-weight: 700; font-size: 13px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pad-n { font-size: 10px; color: var(--muted); }

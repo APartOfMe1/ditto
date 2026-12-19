@@ -27,7 +27,7 @@ fn opt<T: DeserializeOwned>(args: &Value, key: &str) -> Option<T> {
 pub fn dispatch(host: &mut Host, method: &str, args: Value) -> Result<Value> {
     Ok(match method {
         "get_state" => serde_json::to_value(host.snapshot())?,
-        "about" => json!({ "version": env!("CARGO_PKG_VERSION"), "data_dir": host.data.root().display().to_string() }),
+        "about" => json!({ "version": env!("CARGO_PKG_VERSION"), "data_dir": host.data.root().display().to_string(), "backend": host.backend() }),
         // Layout debugging: DITTO_DIAG=1 makes the UI report size changes here.
         "diag_enabled" => json!(std::env::var_os("DITTO_DIAG").is_some()),
         "diag" => {
@@ -155,6 +155,19 @@ pub fn dispatch(host: &mut Host, method: &str, args: Value) -> Result<Value> {
             host.save_settings();
             host.notify_changed();
             Value::Null
+        }
+        "set_ducking" => {
+            // Any of enabled / depth_db / attack_ms / release_ms; the rest stay.
+            let mut d = serde_json::to_value(host.settings.ducking)?;
+            if let (Some(o), Some(a)) = (d.as_object_mut(), args.as_object()) {
+                for (k, v) in a {
+                    if o.contains_key(k) {
+                        o.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            host.set_ducking(serde_json::from_value(d)?);
+            serde_json::to_value(host.settings.ducking)?
         }
         "set_start_minimized" => {
             host.settings.start_minimized = arg(&args, "on")?;

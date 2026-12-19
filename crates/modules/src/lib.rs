@@ -37,6 +37,9 @@ impl<A: Node, B: Node> Node for Both<A, B> {
     fn voice_open(&self) -> bool {
         self.0.voice_open() && self.1.voice_open()
     }
+    fn voice_to_mic(&self) -> bool {
+        self.0.voice_to_mic() && self.1.voice_to_mic()
+    }
     fn prepare(&mut self, sample_rate: f32) {
         self.0.prepare(sample_rate);
         self.1.prepare(sample_rate);

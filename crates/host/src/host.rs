@@ -37,6 +37,7 @@ struct EngineInfo {
     stats: Arc<EngineStats>,
     sinks: Vec<SinkInfo>,
     warnings: Vec<String>,
+    backend: io::BackendInfo,
 }
 
 enum EngineMsg {
@@ -66,6 +67,7 @@ fn spawn_engine_thread() -> Sender<EngineMsg> {
                                     .map(|s| SinkInfo { role: s.role, device: s.device_name.clone(), sample_rate: s.sample_rate, stats: s.stats.clone() })
                                     .collect(),
                                 warnings,
+                                backend: eng.backend.clone(),
                             };
                             _running = Some(eng);
                             info
@@ -115,7 +117,7 @@ fn start_engine(audio: &AudioSettings, graph: Graph) -> Result<(RunningEngine, V
             Err(e) => warnings.push(format!("monitor: {e}")),
         }
     }
-    let eng = RunningEngine::start(EngineConfig { input, sinks, buffer_frames: audio.buffer_frames, test_tone_hz: None }, graph)?;
+    let eng = RunningEngine::start(EngineConfig { input, sinks, buffer_frames: audio.buffer_frames, test_tone_hz: None, low_latency: audio.low_latency, exclusive_mic: audio.exclusive_mic }, graph)?;
     Ok((eng, warnings))
 }
 
@@ -162,6 +164,7 @@ pub struct EngineView {
     pub send: Option<String>,
     pub monitor: Option<String>,
     pub sample_rate: u32,
+    pub backend: io::BackendInfo,
 }
 
 #[derive(Serialize)]
@@ -200,6 +203,8 @@ pub struct Meters {
     pub latency_ms: BTreeMap<String, f32>,
     pub underruns: u64,
     pub chain_latency_ms: f32,
+    /// Ditto's share of the whole CPU, in percent (None until measured).
+    pub cpu_percent: Option<f32>,
 }
 
 // ---------------------------------------------------------------- host
@@ -246,6 +251,7 @@ pub struct Host {
     buses: Vec<Arc<BusControl>>,
     muted: Arc<AtomicBool>,
     silenced: Arc<AtomicBool>,
+    duck: Arc<ditto_engine::DuckControl>,
     events: Vec<(String, Value)>,
     hotkeys_started: bool,
     pub extensions: Extensions,
@@ -254,6 +260,7 @@ pub struct Host {
     pub load_errors: Vec<(String, String)>,
     effects_stamp: Option<std::time::SystemTime>,
     ticks: u64,
+    cpu: crate::cpu::CpuMeter,
     hotkey_tx: Option<Sender<HotkeyEvent>>,
     midi: Option<crate::midi::MidiConnection>,
     pub midi_error: Option<String>,
@@ -297,6 +304,7 @@ impl Host {
             working.load(p, &registry);
         }
 
+        let duck = ditto_engine::DuckControl::new(&settings.ducking);
         Ok(Self {
             settings,
             registry,
@@ -312,6 +320,7 @@ impl Host {
             buses: Vec::new(),
             muted: Arc::new(AtomicBool::new(false)),
             silenced: Arc::new(AtomicBool::new(false)),
+            duck,
             events: Vec::new(),
             hotkeys_started: false,
             effects_stamp: dir_stamp(&data.path("effects")),
@@ -320,6 +329,7 @@ impl Host {
             composites,
             load_errors,
             ticks: 0,
+            cpu: crate::cpu::CpuMeter::new(),
             hotkey_tx: None,
             midi: None,
             midi_error: None,
@@ -463,6 +473,7 @@ impl Host {
         let chain = self.working.build(&self.registry);
         let (mut graph, handle) = Graph::new(chain, voice, buses);
         graph.silence = self.silenced.clone();
+        graph.duck = self.duck.clone();
         let (tx, rx) = channel();
         self.engine_tx.send(EngineMsg::Start(self.settings.audio.clone(), Box::new(graph), tx)).map_err(|_| anyhow!(tr!("app.engine_thread_gone")))?;
         match rx.recv().map_err(|_| anyhow!(tr!("app.engine_thread_gone")))? {
@@ -590,6 +601,20 @@ impl Host {
     pub fn set_silenced(&mut self, on: bool) {
         self.silenced.store(on, Ordering::Relaxed);
         self.events.push(("state:updated".into(), Value::Null));
+    }
+
+    /// Changes ducking (takes effect at once, audio keeps running).
+    pub fn set_ducking(&mut self, d: ditto_engine::DuckSettings) {
+        let d = d.clamped();
+        self.duck.set(&d);
+        self.settings.ducking = d;
+        self.save_settings();
+        self.events.push(("state:updated".into(), Value::Null));
+    }
+
+    /// Which audio backend is running (None if audio is off).
+    pub fn backend(&self) -> Option<io::BackendInfo> {
+        self.engine.as_ref().map(|e| e.backend.clone())
     }
 
     pub fn silenced(&self) -> bool {
@@ -1002,6 +1027,7 @@ impl Host {
         }
         self.ticks += 1;
         if self.ticks % 20 == 0 {
+            self.cpu.sample();
             if self.settings_dirty {
                 self.settings_dirty = false;
                 self.save_settings();
@@ -1122,6 +1148,7 @@ impl Host {
                 send: e.sinks.iter().find(|s| s.role == SinkRole::Mic).map(|s| s.device.clone()),
                 monitor: e.sinks.iter().find(|s| s.role == SinkRole::Ear).map(|s| s.device.clone()),
                 sample_rate: e.sample_rate,
+                backend: e.backend.clone(),
             },
             None => EngineView { error: self.engine_error.clone(), ..Default::default() },
         };
@@ -1145,7 +1172,7 @@ impl Host {
     }
 
     pub fn meters(&self) -> Meters {
-        let Some(e) = &self.engine else { return Meters::default() };
+        let Some(e) = &self.engine else { return Meters { cpu_percent: self.cpu.percent(), ..Meters::default() } };
         let rate = e.sample_rate as f32;
         let in_block = e.stats.in_block.load(Ordering::Relaxed) as f32;
         let chain = e.stats.chain_latency.load(Ordering::Relaxed) as f32;
@@ -1166,6 +1193,7 @@ impl Host {
             latency_ms: latency,
             underruns,
             chain_latency_ms: chain / rate * 1000.0,
+            cpu_percent: self.cpu.percent(),
         }
     }
 }

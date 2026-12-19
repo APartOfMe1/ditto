@@ -14,11 +14,17 @@ pub struct AudioSettings {
     pub monitor: Option<String>,
     pub monitor_enabled: bool,
     pub buffer_frames: Option<u32>,
+    /// Use the low-latency WASAPI backend (falls back to the standard one
+    /// if a device refuses).
+    pub low_latency: bool,
+    /// With low latency: open the mic in exclusive mode (shortest periods;
+    /// no other app can use the mic while Ditto runs).
+    pub exclusive_mic: bool,
 }
 
 impl Default for AudioSettings {
     fn default() -> Self {
-        Self { input: None, send: None, monitor: None, monitor_enabled: true, buffer_frames: None }
+        Self { input: None, send: None, monitor: None, monitor_enabled: true, buffer_frames: None, low_latency: false, exclusive_mic: false }
     }
 }
 
@@ -81,6 +87,8 @@ pub struct Settings {
     pub controls: ControlSettings,
     /// Free-form settings owned by modules, keyed by module id.
     pub modules: BTreeMap<String, serde_json::Value>,
+    /// Lower the voice on the mic while clips or songs play (off by default).
+    pub ducking: ditto_engine::DuckSettings,
 }
 
 impl Default for Settings {
@@ -101,6 +109,7 @@ impl Default for Settings {
             tour_done: false,
             controls: ControlSettings::default(),
             modules: BTreeMap::new(),
+            ducking: Default::default(),
         }
     }
 }
@@ -116,5 +125,6 @@ mod tests {
         assert_eq!(s.audio.input.as_deref(), Some("HyperX"));
         assert!(s.audio.monitor_enabled);
         assert_eq!(s.appearance.theme, "studio");
+        assert!(!s.ducking.enabled, "ducking is off unless turned on");
     }
 }

@@ -1031,6 +1031,7 @@ dependencies = [
  "ditto-strings",
  "rtrb",
  "serde",
+ "windows 0.54.0",
 ]
 
 [[package]]

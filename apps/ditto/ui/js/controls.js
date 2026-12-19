@@ -119,7 +119,10 @@ export function contextMenu(e, items) {
       ? h('hr')
       : it.header
         ? h('span.ctx-head', it.header)
-        : h('button', { type: 'button', role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null, class: it.danger ? 'danger' : '', onClick: () => { close(); it.onClick(); } }, it.checked ? h('span.ctx-check', '✓') : it.checked === false ? h('span.ctx-check') : null, it.label)));
+        : it.swatches
+          // A row of colour dots: { swatches: [{ value, label, checked }], onPick(value) }.
+          ? h('div.ctx-swatches', it.swatches.map((sw) => h('button.ctx-swatch', { type: 'button', role: 'menuitemradio', 'aria-checked': String(!!sw.checked), 'aria-label': sw.label, title: sw.label, 'data-color': sw.value ?? 'none', onClick: () => { close(); it.onPick(sw.value); } })))
+          : h('button', { type: 'button', role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null, class: it.danger ? 'danger' : '', onClick: () => { close(); it.onClick(); } }, it.checked ? h('span.ctx-check', '✓') : it.checked === false ? h('span.ctx-check') : null, it.label)));
   const close = () => {
     menu.remove();
     window.removeEventListener('pointerdown', outside, true);

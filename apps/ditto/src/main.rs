@@ -156,7 +156,19 @@ fn main() {
         return;
     }
 
-    let mut host = build_host().expect("could not start Ditto");
+    let mut host = match build_host() {
+        Ok(h) => h,
+        Err(e) => {
+            // There's no console in a release build, so say why in a box.
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("Ditto")
+                .set_description(tr!("app.startup_failed", error = format!("{e:#}")))
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            std::process::exit(1);
+        }
+    };
     if let Err(e) = host.restart_engine() {
         eprintln!("audio: {e:#}");
     }

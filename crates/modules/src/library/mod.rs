@@ -45,8 +45,28 @@ pub struct Take {
     pub ms: u32,
     pub rate: u32,
     pub created: u64,
-    /// 48 waveform bars for drawing.
+    /// 48 waveform bars for drawing (of the part that plays).
     pub peaks: Vec<u8>,
+    /// Plays only this part of the file, in ms (start, end). The file itself
+    /// is never cut, so the trim can be changed or undone any time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim: Option<[u32; 2]>,
+    /// What auto-trim picked when it was recorded, for "Reset".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_trim: Option<[u32; 2]>,
+    /// Length of the whole file in ms; 0 means the same as `ms`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub file_ms: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+impl Take {
+    pub fn file_ms(&self) -> u32 {
+        if self.file_ms == 0 { self.ms } else { self.file_ms }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -128,7 +148,17 @@ pub struct Collection {
     pub clips: Vec<String>,
     /// Pad number (from 1) -> clip id. Every pad clip is also in `clips`.
     pub pads: BTreeMap<u32, String>,
+    /// Clip id -> pad colour (one of [`PAD_COLORS`]); it follows the clip
+    /// when its pad is moved.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub colors: BTreeMap<String, String>,
+    /// Page number (from 0) -> name, for pages given one.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub page_names: BTreeMap<u32, String>,
 }
+
+/// The colours a pad can have (the UI maps each to a swatch).
+pub const PAD_COLORS: &[&str] = &["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"];
 
 #[derive(Serialize, Deserialize, Default)]
 struct Index {
@@ -212,6 +242,36 @@ impl Cache {
         Self { map: HashMap::new(), total: 0, clock: 0, budget: 8 << 20 }
     }
 
+    /// The take's audio at `rate`, cut to its trim (with short fades).
+    fn take(&mut self, root: &Path, take: &Take, rate: u32) -> Result<Samples> {
+        let Some([a, b]) = take.trim else { return self.get(root, &take.file, rate) };
+        let key = format!("{}#{a}-{b}", take.file);
+        self.clock += 1;
+        if let Some((s, used)) = self.map.get_mut(&key) {
+            *used = self.clock;
+            return Ok(s.clone());
+        }
+        let full = self.get(root, &take.file, rate)?;
+        let at = |ms: u32| ((ms as u64 * rate as u64 / 1000) as usize).min(full.len());
+        let (a, b) = (at(a), at(b));
+        let mut v = full[a..b.max(a)].to_vec();
+        audio::edge_fades(&mut v, rate);
+        let s: Samples = std::sync::Arc::new(v);
+        self.insert(key, s.clone());
+        Ok(s)
+    }
+
+    fn insert(&mut self, key: String, s: Samples) {
+        self.total += s.len();
+        self.map.insert(key, (s, self.clock));
+        while self.total > self.budget && self.map.len() > 1 {
+            let oldest = self.map.iter().min_by_key(|(_, (_, u))| *u).map(|(k, _)| k.clone()).unwrap();
+            if let Some((s, _)) = self.map.remove(&oldest) {
+                self.total -= s.len();
+            }
+        }
+    }
+
     fn get(&mut self, root: &Path, file: &str, rate: u32) -> Result<Samples> {
         self.clock += 1;
         if let Some((s, used)) = self.map.get_mut(file) {
@@ -220,20 +280,18 @@ impl Cache {
         }
         let (x, from) = audio::read_audio(&root.join(file))?;
         let s: Samples = std::sync::Arc::new(audio::resample(&x, from, rate));
-        self.total += s.len();
-        self.map.insert(file.to_string(), (s.clone(), self.clock));
-        while self.total > self.budget && self.map.len() > 1 {
-            let oldest = self.map.iter().min_by_key(|(_, (_, u))| *u).map(|(k, _)| k.clone()).unwrap();
-            if let Some((s, _)) = self.map.remove(&oldest) {
-                self.total -= s.len();
-            }
-        }
+        self.insert(file.to_string(), s.clone());
         Ok(s)
     }
 
+    /// Drops a file and any trimmed views of it.
     fn forget(&mut self, file: &str) {
-        if let Some((s, _)) = self.map.remove(file) {
-            self.total -= s.len();
+        let trimmed = format!("{file}#");
+        let keys: Vec<String> = self.map.keys().filter(|k| k.as_str() == file || k.starts_with(&trimmed)).cloned().collect();
+        for k in keys {
+            if let Some((s, _)) = self.map.remove(&k) {
+                self.total -= s.len();
+            }
         }
     }
 
@@ -283,6 +341,9 @@ pub struct Library {
     /// A trigger utterance is being transcribed (only one at a time).
     trigger_busy: bool,
     trigger_seq: u64,
+    /// The trigger key is held: the tap total when it went down. The voice
+    /// is kept off the mic meanwhile, and what you say is checked on release.
+    trigger_hold: Option<u64>,
     last_fired: HashMap<String, std::time::Instant>,
     last_tick: Option<std::time::Instant>,
 }
@@ -344,6 +405,7 @@ impl Library {
             vad: triggers::Vad::default(),
             trigger_busy: false,
             trigger_seq: 0,
+            trigger_hold: None,
             last_fired: HashMap::new(),
             last_tick: None,
         };
@@ -445,7 +507,7 @@ impl Library {
         if let Some(ctl) = &self.tap_ctl {
             ctl.processed.store(cfg.record_processed, Ordering::Relaxed);
         }
-        if !cfg.triggers || self.rec.is_some() {
+        if !cfg.triggers || self.rec.is_some() || self.trigger_hold.is_some() {
             self.vad.reset();
             return;
         }
@@ -470,10 +532,52 @@ impl Library {
         let Some(tap) = &mut self.tap else { return };
         let mut samples = tap.last(n);
         samples.truncate(((seg.end - seg.start) as usize).min(samples.len()));
+        self.submit_trigger(samples, &list, model);
+    }
+
+    fn submit_trigger(&mut self, samples: Vec<f32>, list: &[(String, String)], model: PathBuf) {
         self.trigger_seq += 1;
         self.trigger_busy = true;
-        let prompt = triggers::prompt(&list);
+        let prompt = triggers::prompt(list);
         self.speech.get_or_insert_with(Speech::new).submit(speech::Job { key: format!("trigger:{}", self.trigger_seq), samples, rate: self.rate, prompt }, model);
+    }
+
+    /// Trigger key down: keep the voice off the mic and start listening.
+    fn trigger_hold_start(&mut self) {
+        let (Some(tap), Some(ctl)) = (&mut self.tap, &self.tap_ctl) else { return };
+        ctl.off_mic.store(true, Ordering::Relaxed);
+        tap.drain();
+        self.trigger_hold = Some(tap.total);
+        self.vad.reset();
+    }
+
+    /// Trigger key up: the mic opens again; returns what was said meanwhile
+    /// (plus a little pre-roll), or None if it was too short to be a phrase.
+    fn trigger_hold_take(&mut self) -> Option<Vec<f32>> {
+        if let Some(ctl) = &self.tap_ctl {
+            ctl.off_mic.store(false, Ordering::Relaxed);
+        }
+        let start = self.trigger_hold.take()?;
+        let tap = self.tap.as_mut()?;
+        tap.drain();
+        let pre = (triggers::PREROLL_SECS * self.rate as f32) as u64;
+        let n = (tap.total - start.saturating_sub(pre)) as usize;
+        let n = n.min((triggers::MAX_HOLD_SECS * self.rate as f32) as usize);
+        (n as f32 >= 0.25 * self.rate as f32).then(|| tap.last(n))
+    }
+
+    fn trigger_hold_end(&mut self, ctx: &mut ModuleCtx) {
+        let Some(samples) = self.trigger_hold_take() else { return };
+        let list = self.trigger_list();
+        if list.is_empty() {
+            ctx.toast(tr!("library.no_trigger_phrases_yet"));
+            return;
+        }
+        let Some(model) = self.model_file(&Self::cfg(ctx)) else {
+            ctx.toast(tr!("library.download_speech_model_first"));
+            return;
+        };
+        self.submit_trigger(samples, &list, model);
     }
 
     fn fire_triggers(&mut self, text: &str, ctx: &mut ModuleCtx) {
@@ -673,14 +777,27 @@ impl Library {
         ctx.emit("recording", json!({ "on": false }));
         let raw = self.tap.as_mut().and_then(Tap::stop_take).unwrap_or_default();
         let cfg = Self::cfg(ctx);
-        let mut x = if cfg.auto_trim { audio::trim(&raw, self.rate).ok_or_else(|| anyhow!(tr!("library.didnt_hear_anything_so_nothing")))? } else { raw };
+        // Auto-trim only marks the part to play: the file keeps up to a second
+        // either side, so the trim editor can widen it again.
+        let (mut x, trim) = if cfg.auto_trim {
+            let r = audio::voiced_range(&raw, self.rate).filter(|r| r.len() >= self.rate as usize / 12).ok_or_else(|| anyhow!(tr!("library.didnt_hear_anything_so_nothing")))?;
+            let keep = r.start.saturating_sub(self.rate as usize)..(r.end + self.rate as usize).min(raw.len());
+            let trim = (r.start - keep.start)..(r.end - keep.start);
+            (raw[keep].to_vec(), Some(trim))
+        } else {
+            (raw, None)
+        };
         if x.len() < self.rate as usize / 20 {
             bail!(tr!("library.too_short_to_save"));
         }
         if cfg.normalize {
             audio::normalize(&mut x, self.rate, cfg.target_db);
         }
-        let i = self.add_take(rec.title.as_deref(), &x, self.rate, None, &cfg)?;
+        let i = self.add_take_trimmed(rec.title.as_deref(), &x, self.rate, None, &cfg, trim.clone())?;
+        let x = match trim {
+            Some(r) => x[r].to_vec(),
+            None => x,
+        };
         self.changed(ctx)?;
         let v = self.view(i);
         ctx.emit("recorded", v.clone());
@@ -702,6 +819,11 @@ impl Library {
 
     /// Saves audio as a take: of the clip with the same title, or of a new clip.
     fn add_take(&mut self, title: Option<&str>, x: &[f32], rate: u32, kind: Option<Kind>, cfg: &LibSettings) -> Result<usize> {
+        self.add_take_trimmed(title, x, rate, kind, cfg, None)
+    }
+
+    /// Like [`Self::add_take`], playing only the `trim` range (in samples) of `x`.
+    fn add_take_trimmed(&mut self, title: Option<&str>, x: &[f32], rate: u32, kind: Option<Kind>, cfg: &LibSettings, trim: Option<std::ops::Range<usize>>) -> Result<usize> {
         let norm = title.map(normalize).filter(|t| !t.is_empty());
         let existing = norm.as_ref().filter(|_| cfg.merge_takes).and_then(|n| self.by_title.get(n)).and_then(|v| v.first().copied());
         let i = match existing {
@@ -725,7 +847,17 @@ impl Library {
         let n = self.clips[i].takes.len() + 1;
         let file = format!("clips/{}-{}.wav", self.clips[i].id, n);
         audio::write_wav(&self.root.join(&file), x, rate)?;
-        self.clips[i].takes.push(Take { file, ms: (x.len() as u64 * 1000 / rate as u64) as u32, rate, created: now(), peaks: audio::peaks(x, 48) });
+        let ms = |n: usize| (n as u64 * 1000 / rate as u64) as u32;
+        let mut take = Take { file, ms: ms(x.len()), rate, created: now(), peaks: audio::peaks(x, 48), ..Default::default() };
+        if let Some(r) = trim {
+            let t = [ms(r.start), ms(r.end)];
+            take.file_ms = take.ms;
+            take.ms = t[1] - t[0];
+            take.peaks = audio::peaks(&x[r], 48);
+            take.trim = Some(t);
+            take.auto_trim = Some(t);
+        }
+        self.clips[i].takes.push(take);
         Ok(i)
     }
 
@@ -797,7 +929,7 @@ impl Library {
 
     // -------------------------------------------------------- playback
 
-    fn pick_take(&mut self, i: usize, take: Option<usize>, cfg: &LibSettings) -> Result<String> {
+    fn pick_take(&mut self, i: usize, take: Option<usize>, cfg: &LibSettings) -> Result<Take> {
         let c = &self.clips[i];
         if c.takes.is_empty() {
             bail!(tr!("library.title_has_no_audio", title = c.title));
@@ -821,12 +953,12 @@ impl Library {
                 t
             }
         };
-        Ok(c.takes[t].file.clone())
+        Ok(c.takes[t].clone())
     }
 
     fn voice_for(&mut self, i: usize, take: Option<usize>, cfg: &LibSettings) -> Result<Voice> {
-        let file = self.pick_take(i, take, cfg)?;
-        let data = self.cache.get(&self.root, &file, self.rate)?;
+        let tk = self.pick_take(i, take, cfg)?;
+        let data = self.cache.take(&self.root, &tk, self.rate)?;
         let id = self.next_voice;
         self.next_voice += 1;
         let c = &self.clips[i];
@@ -888,8 +1020,8 @@ impl Library {
         let mut out: Vec<f32> = Vec::new();
         let mut t = 0usize;
         for &i in idx {
-            let file = self.pick_take(i, None, cfg)?;
-            let data = self.cache.get(&self.root, &file, self.rate)?;
+            let tk = self.pick_take(i, None, cfg)?;
+            let data = self.cache.take(&self.root, &tk, self.rate)?;
             let g = db_to_gain(self.clips[i].gain_db);
             let f = xf.min(data.len() / 3);
             if out.len() < t + data.len() {
@@ -1009,6 +1141,49 @@ impl Library {
         Ok(self.view(merged))
     }
 
+    /// Sets (or with `reset`, restores auto-trim's choice for) the part of a
+    /// take that plays. Nothing is cut from the file.
+    fn set_trim(&mut self, args: &Value, ctx: &mut ModuleCtx) -> Result<Value> {
+        let i = self.find(&arg::<String>(args, "id")?)?;
+        let t: usize = arg(args, "take")?;
+        let tk = self.clips[i].takes.get(t).cloned().ok_or_else(|| anyhow!(tr!("library.no_such_take")))?;
+        let len = tk.file_ms();
+        let trim = if opt::<bool>(args, "reset") == Some(true) {
+            tk.auto_trim
+        } else {
+            let a = arg::<u32>(args, "start_ms")?.min(len);
+            let b = arg::<u32>(args, "end_ms")?.min(len);
+            if b < a + 50 {
+                bail!(tr!("library.too_short_to_save"));
+            }
+            (a > 0 || b < len).then_some([a, b])
+        };
+        let full = self.cache.get(&self.root, &tk.file, self.rate)?;
+        let at = |ms: u32| ((ms as u64 * self.rate as u64 / 1000) as usize).min(full.len());
+        let part = match trim {
+            Some([a, b]) => &full[at(a)..at(b)],
+            None => &full[..],
+        };
+        let peaks = audio::peaks(part, 48);
+        let take = &mut self.clips[i].takes[t];
+        take.file_ms = len;
+        take.trim = trim;
+        take.ms = trim.map_or(len, |[a, b]| b - a);
+        take.peaks = peaks;
+        self.changed(ctx)?;
+        Ok(self.view(i))
+    }
+
+    /// The whole file of a take as `bars` peaks, for the trim editor.
+    fn take_wave(&mut self, args: &Value) -> Result<Value> {
+        let i = self.find(&arg::<String>(args, "id")?)?;
+        let t: usize = arg(args, "take")?;
+        let tk = self.clips[i].takes.get(t).cloned().ok_or_else(|| anyhow!(tr!("library.no_such_take")))?;
+        let full = self.cache.get(&self.root, &tk.file, self.rate)?;
+        let bars = opt::<usize>(args, "bars").unwrap_or(240).clamp(16, 2000);
+        Ok(json!({ "peaks": audio::peaks(&full, bars), "file_ms": tk.file_ms(), "trim": tk.trim, "auto_trim": tk.auto_trim }))
+    }
+
     /// If clip `i` now shares its title with another, moves its takes there.
     fn merge_same_title(&mut self, i: usize) -> usize {
         let norm = normalize(&self.clips[i].title);
@@ -1103,7 +1278,7 @@ impl Library {
     }
 
     fn collection_view(&self, k: &Collection) -> Value {
-        json!({ "id": k.id, "name": k.name, "count": k.clips.len(), "pads": k.pads.len() })
+        json!({ "id": k.id, "name": k.name, "count": k.clips.len(), "pads": k.pads.len(), "page_names": k.page_names })
     }
 
     /// Moves pads from before collections existed into a "Soundboard" collection.
@@ -1115,7 +1290,7 @@ impl Library {
             }
         }
         if !pads.is_empty() && self.collections.is_empty() {
-            self.collections.push(Collection { id: "soundboard".into(), name: "Soundboard".into(), clips: pads.values().cloned().collect(), pads });
+            self.collections.push(Collection { id: "soundboard".into(), name: "Soundboard".into(), clips: pads.values().cloned().collect(), pads, ..Default::default() });
             let _ = self.save();
         }
     }
@@ -1174,6 +1349,7 @@ impl Library {
                 let clip: String = arg(args, "clip")?;
                 let k = self.col(&arg::<String>(args, "id")?)?;
                 k.clips.retain(|c| *c != clip);
+                k.colors.remove(&clip);
                 let before = k.pads.len();
                 k.pads.retain(|_, c| *c != clip);
                 actions = k.pads.len() != before;
@@ -1202,6 +1378,31 @@ impl Library {
                 actions = true;
                 Value::Null
             }
+            "set_pad_color" => {
+                let clip: String = arg(args, "clip")?;
+                let color = opt::<String>(args, "color").filter(|c| !c.is_empty());
+                if let Some(c) = &color {
+                    if !PAD_COLORS.contains(&c.as_str()) {
+                        bail!(tr!("library.bad_argument_key_error", key = "color", error = c));
+                    }
+                }
+                let k = self.col(&arg::<String>(args, "id")?)?;
+                match color {
+                    Some(c) => k.colors.insert(clip, c),
+                    None => k.colors.remove(&clip),
+                };
+                Value::Null
+            }
+            "set_page_name" => {
+                let page: u32 = arg(args, "page")?;
+                let name = opt::<String>(args, "name").map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+                let k = self.col(&arg::<String>(args, "id")?)?;
+                match name {
+                    Some(n) => k.page_names.insert(page, n),
+                    None => k.page_names.remove(&page),
+                };
+                Value::Null
+            }
             "pads" => {
                 let id: String = arg(args, "id")?;
                 let k = self.collections.iter().find(|k| k.id == id).ok_or_else(|| anyhow!(tr!("library.no_collection_id", id = id)))?;
@@ -1209,6 +1410,7 @@ impl Library {
                     let i = self.find(c).ok()?;
                     let mut v = self.view(i);
                     v["pad"] = json!(p);
+                    v["color"] = json!(k.colors.get(c));
                     Some(v)
                 }).collect();
                 return Ok(json!(items));
@@ -1258,6 +1460,7 @@ impl Module for Library {
             ActionInfo::new(ID, "library.record_toggle", &tr!("library.record_clip_start_stop"), false),
             ActionInfo::new(ID, "library.clip_that", &tr!("library.clip_that_save_last_few"), false),
             ActionInfo::new(ID, "library.stop", &tr!("library.stop_all_clips"), false),
+            ActionInfo::new(ID, "library.trigger_hold", &tr!("library.trigger_hold_action"), true),
         ];
         // Every clip on a pad, in any collection, gets a hotkey action, and
         // so does any clip given a hotkey of its own.
@@ -1283,6 +1486,7 @@ impl Module for Library {
         self.preview = Some(preview);
         self.tap = Some(tap);
         self.tap_ctl = Some(ctl);
+        self.trigger_hold = None;
         self.playing.clear();
         self.rec = None;
         vec![
@@ -1312,6 +1516,8 @@ impl Module for Library {
         let result: Result<()> = (|| {
             match (action, pressed) {
                 ("library.search", true) => ctx.emit_global("overlay:open", json!({ "mode": "search" })),
+                ("library.trigger_hold", true) => self.trigger_hold_start(),
+                ("library.trigger_hold", false) => self.trigger_hold_end(ctx),
                 ("library.record", true) => self.record_start(None, true, ctx)?,
                 ("library.record", false) => {
                     if self.rec.is_some() {
@@ -1348,7 +1554,7 @@ impl Module for Library {
         Ok(match cmd {
             "list" => self.list(&args),
             "facets" => self.facets(),
-            "collections" | "collection_create" | "collection_rename" | "collection_delete" | "collection_add" | "collection_remove" | "set_pad" | "pads" => self.collection_cmd(cmd, &args, ctx)?,
+            "collections" | "collection_create" | "collection_rename" | "collection_delete" | "collection_add" | "collection_remove" | "set_pad" | "set_pad_color" | "set_page_name" | "pads" => self.collection_cmd(cmd, &args, ctx)?,
             "get" => {
                 let i = self.find(&arg::<String>(&args, "id")?)?;
                 let mut v = self.view(i);
@@ -1380,6 +1586,8 @@ impl Module for Library {
                 Value::Null
             }
             "update" => self.update(&args, ctx)?,
+            "set_trim" => self.set_trim(&args, ctx)?,
+            "take_wave" => self.take_wave(&args)?,
             "delete" => {
                 self.delete(&arg::<String>(&args, "id")?, ctx)?;
                 Value::Null
@@ -1497,8 +1705,8 @@ impl Module for Library {
                 let mut n = 0;
                 for i in todo {
                     let Some(t) = self.clips[i].best_take().cloned() else { continue };
-                    if let Ok((x, rate)) = audio::read_audio(&self.root.join(&t.file)) {
-                        if self.queue_transcription(i, x, rate, false, &LibSettings { transcribe: true, ..cfg.clone() }) {
+                    if let Ok(x) = self.cache.take(&self.root, &t, self.rate) {
+                        if self.queue_transcription(i, x.to_vec(), self.rate, false, &LibSettings { transcribe: true, ..cfg.clone() }) {
                             n += 1;
                         }
                     }
@@ -1676,6 +1884,38 @@ mod tests {
     }
 
     #[test]
+    fn trim_is_non_destructive_and_resets_to_auto() {
+        let mut env = Env::new();
+        let mut lib = Library::open(env.data.path("library"));
+        // 0.1 s quiet, 0.3 s tone, 0.1 s quiet, saved with an auto-trim of the tone.
+        let x = speech(0.3);
+        let i = lib.add_take_trimmed(Some("Beep"), &x, 48_000, None, &LibSettings::default(), Some(4800..19_200)).unwrap();
+        let id = lib.clips[i].id.clone();
+        let tk = lib.clips[i].takes[0].clone();
+        assert_eq!((tk.trim, tk.auto_trim, tk.ms, tk.file_ms()), (Some([100, 400]), Some([100, 400]), 300, 500));
+        let cfg = LibSettings::default();
+        assert_eq!(lib.voice_for(i, None, &cfg).unwrap().data.len(), 14_400, "plays only the trimmed part");
+
+        // Widen past auto-trim: the file still has it.
+        env.call(&mut lib, "set_trim", json!({ "id": id, "take": 0, "start_ms": 0, "end_ms": 450 })).unwrap();
+        assert_eq!(lib.clips[i].takes[0].ms, 450);
+        assert_eq!(lib.voice_for(i, None, &cfg).unwrap().data.len(), 21_600);
+        let w = env.call(&mut lib, "take_wave", json!({ "id": id, "take": 0, "bars": 100 })).unwrap();
+        assert_eq!(w["peaks"].as_array().unwrap().len(), 100);
+        assert_eq!(w["file_ms"], 500);
+
+        // The whole file means no trim; reset goes back to auto-trim's choice.
+        env.call(&mut lib, "set_trim", json!({ "id": id, "take": 0, "start_ms": 0, "end_ms": 500 })).unwrap();
+        assert_eq!(lib.clips[i].takes[0].trim, None);
+        assert!(env.call(&mut lib, "set_trim", json!({ "id": id, "take": 0, "start_ms": 200, "end_ms": 220 })).is_err(), "too short");
+        env.call(&mut lib, "set_trim", json!({ "id": id, "take": 0, "reset": true })).unwrap();
+        assert_eq!(lib.clips[i].takes[0].trim, Some([100, 400]));
+        assert_eq!(audio::read_audio(&lib.root.join(&tk.file)).unwrap().0.len(), x.len(), "the file is never cut");
+        lib.save().unwrap();
+        assert_eq!(Library::open(env.data.path("library")).clips[0].takes[0].trim, Some([100, 400]));
+    }
+
+    #[test]
     fn search_and_sentence() {
         let mut env = Env::new();
         let mut lib = Library::open(env.data.path("library"));
@@ -1722,6 +1962,46 @@ mod tests {
     }
 
     #[test]
+    fn trigger_key_keeps_the_voice_off_the_mic_and_hears_the_phrase() {
+        let mut env = Env::new();
+        let mut lib = Library::open(env.data.path("library"));
+        assert!(lib.actions(&Value::Null).iter().any(|a| a.id == "library.trigger_hold" && a.hold));
+        let mut buses = lib.buses();
+        let node = &mut buses[0].1;
+        let block = vec![0.0f32; 480];
+        for _ in 0..20 {
+            node.observe(&block, &block); // enough history for the pre-roll
+        }
+        assert!(node.voice_to_mic() && node.voice_open(), "open by default");
+
+        let mut ctx = ModuleCtx::new(ID, &env.data, 48_000, &mut env.settings, &mut env.events, &mut env.reqs);
+        lib.on_action("library.trigger_hold", true, &mut ctx);
+        assert!(!node.voice_to_mic(), "held: the voice stays off the mic");
+        assert!(node.voice_open(), "held: you still hear yourself");
+        let talk = speech(0.5);
+        for c in talk.chunks(480) {
+            node.observe(c, c);
+        }
+        let held = lib.trigger_hold_take().expect("the phrase");
+        assert!(node.voice_to_mic(), "released: the mic opens again");
+        let pre = (triggers::PREROLL_SECS * 48_000.0) as usize;
+        assert_eq!(held.len(), talk.len() + pre);
+
+        // A tap too short to be a phrase is ignored; with no trigger phrases
+        // set, letting go says so instead of doing nothing.
+        lib.on_action("library.trigger_hold", true, &mut ctx);
+        node.observe(&block, &block);
+        assert!(lib.trigger_hold_take().is_none());
+        lib.on_action("library.trigger_hold", true, &mut ctx);
+        for c in talk.chunks(480) {
+            node.observe(c, c);
+        }
+        lib.on_action("library.trigger_hold", false, &mut ctx);
+        assert!(node.voice_to_mic());
+        assert!(matches!(env.reqs.last(), Some(HostRequest::Toast(t)) if t == &tr!("library.no_trigger_phrases_yet")));
+    }
+
+    #[test]
     fn pads_become_actions() {
         let mut env = Env::new();
         let mut lib = Library::open(env.data.path("library"));
@@ -1734,6 +2014,19 @@ mod tests {
         assert!(matches!(env.reqs.last(), Some(HostRequest::RefreshActions)));
         let pads = env.call(&mut lib, "pads", json!({ "id": kid })).unwrap();
         assert_eq!(pads[0]["pad"], 1);
+        assert!(pads[0]["color"].is_null());
+        // Colours follow the clip to another pad; pages can be named.
+        env.call(&mut lib, "set_pad_color", json!({ "id": kid, "clip": id, "color": "teal" })).unwrap();
+        assert!(env.call(&mut lib, "set_pad_color", json!({ "id": kid, "clip": id, "color": "chartreuse" })).is_err());
+        env.call(&mut lib, "set_pad", json!({ "id": kid, "pad": 20, "clip": id })).unwrap();
+        let pads = env.call(&mut lib, "pads", json!({ "id": kid })).unwrap();
+        assert_eq!((pads[0]["pad"].as_u64(), pads[0]["color"].as_str()), (Some(20), Some("teal")));
+        env.call(&mut lib, "set_page_name", json!({ "id": kid, "page": 1, "name": " Memes " })).unwrap();
+        assert_eq!(env.call(&mut lib, "collections", Value::Null).unwrap()[0]["page_names"]["1"], "Memes");
+        lib.save().unwrap();
+        let again = Library::open(env.data.path("library"));
+        assert_eq!(again.collections[0].colors.get(&id).map(String::as_str), Some("teal"));
+        env.call(&mut lib, "set_pad", json!({ "id": kid, "pad": 1, "clip": id })).unwrap();
         let listed = env.call(&mut lib, "list", json!({ "filter": format!("col:{kid}") })).unwrap();
         assert_eq!(listed["total"], 1);
         // Emptying the pad keeps the clip in the collection; deleting the clip removes it.

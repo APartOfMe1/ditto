@@ -38,11 +38,12 @@ export async function mockCall(method, args, emit) {
       if (args.chord) list.push({ action: args.action, chord: args.chord });
       return null;
     }
-    case 'get_meters': return { input: 0.1, mic: 0.1, ear: 0.1, buses: {}, latency_ms: { mic: 47.5 }, underruns: 0 };
+    case 'get_meters': return { input: 0.1, mic: 0.1, ear: 0.1, buses: {}, latency_ms: { mic: 47.5 }, underruns: 0, cpu_percent: 1.8 };
     case 'list_devices': return { inputs: [{ name: 'Microphone (HyperX SoloCast 2)', default: false }, { name: 'CABLE Output (VB-Audio Virtual Cable)', default: true }], outputs: [{ name: 'CABLE Input (VB-Audio Virtual Cable)', default: false }, { name: 'Headphones (AirPods Pro)', default: true }] };
+    case 'set_audio': s.settings.audio = { ...s.settings.audio, ...args.audio }; return { ok: true, error: null };
     case 'set_theme': s.settings.appearance.theme = args.name; return null;
     case 'list_themes': return ['studio', 'midnight', 'dusk', 'oled', 'phosphor', 'paper'];
-    case 'about': return { version: '0.1.0', data_dir: s.data_dir ?? 'C:\\Ditto\\data' };
+    case 'about': return { version: '0.1.0', data_dir: s.data_dir ?? 'C:\\Ditto\\data', backend: s.settings.audio.low_latency ? { low_latency: true, period_ms: s.settings.audio.exclusive_mic ? 3 : 10, exclusive_mic: !!s.settings.audio.exclusive_mic, fallback: null } : { low_latency: false, period_ms: null, exclusive_mic: false, fallback: null } };
     case 'theme_css': {
       // Serve the repo root (see .claude/launch.json) so built-in themes load from crates/host/themes.
       if (args.name === 'studio') return '';
@@ -59,6 +60,7 @@ export async function mockCall(method, args, emit) {
       s.dirty = true;
       return args.value;
     }
+    case 'set_ducking': s.settings.ducking = { enabled: false, depth_db: 10, attack_ms: 15, release_ms: 400, ...s.settings.ducking, ...args }; return s.settings.ducking;
     case 'set_bus': Object.assign(s.buses.find((b) => b.id === args.id), args.state); setTimeout(() => emit('state:updated'), 0); return null;
     case 'module': return mockModules[args.module]?.(args.cmd, args.args, s, emit) ?? null;
     case 'ext_list': return mockExt;

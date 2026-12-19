@@ -278,9 +278,10 @@ function updateMeters(m) {
     latency: lat ? t('app.lat_ms', { lat: lat.toFixed(1) }) : '—',
     rate: state.snap?.engine.sample_rate ? `${state.snap.engine.sample_rate / 1000} kHz` : '—',
     dropouts: String(m.underruns ?? 0),
+    cpu: m.cpu_percent != null ? t('app.cpu_percent', { pct: m.cpu_percent.toFixed(1) }) : '—',
   };
   setText(status.latency, stats.latency);
-  // Any element can show a live stat with data-stat="latency|rate|dropouts".
+  // Any element can show a live stat with data-stat="latency|rate|dropouts|cpu".
   for (const el of document.querySelectorAll('[data-stat]')) setText(el, stats[el.dataset.stat] ?? '—');
   for (const el of document.querySelectorAll('[data-meter]')) {
     const k = el.dataset.meter;
@@ -385,6 +386,6 @@ export async function boot() {
   if (!state.snap.settings.tour_done) ditto.welcome?.();
   if (api.isMock) {
     // Fake meters so the UI can be checked in a browser.
-    setInterval(() => updateMeters({ input: Math.random() * 0.5, mic: 0.2, ear: 0.1, buses: { voice: Math.random() * 0.4 }, latency_ms: { mic: 40 + Math.random() * 80 }, underruns: Math.floor(Math.random() * 1200) }), 100);
+    setInterval(() => updateMeters({ input: Math.random() * 0.5, mic: 0.2, ear: 0.1, buses: { voice: Math.random() * 0.4 }, latency_ms: { mic: 40 + Math.random() * 80 }, underruns: Math.floor(Math.random() * 1200), cpu_percent: 1.5 + Math.random() }), 100);
   }
 }

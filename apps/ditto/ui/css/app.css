@@ -115,6 +115,19 @@ dialog h2 { margin: 0 0 12px; font-family: var(--font-display); font-size: 24px;
 .pill.pick { background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .pill.pick:hover { border-color: var(--line-3); background: var(--surface); }
 .pill.pick .caret { color: var(--muted); font-size: 10px; }
+/* Pad colours: fixed hues that read on every theme. */
+[data-color="red"] { --pad-color: #e5484d; }
+[data-color="orange"] { --pad-color: #f76b15; }
+[data-color="yellow"] { --pad-color: #e2b712; }
+[data-color="green"] { --pad-color: #46a758; }
+[data-color="teal"] { --pad-color: #12a594; }
+[data-color="blue"] { --pad-color: #3e8bf2; }
+[data-color="purple"] { --pad-color: #8e4ec6; }
+[data-color="pink"] { --pad-color: #d6409f; }
+.ctx-menu .ctx-swatches { display: flex; gap: 6px; padding: 4px 8px 8px; }
+.ctx-menu button.ctx-swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--pad-color, transparent); border: 2px solid var(--line-3); }
+.ctx-menu button.ctx-swatch[data-color="none"] { background: linear-gradient(135deg, transparent 45%, var(--muted) 45% 55%, transparent 55%); }
+.ctx-menu button.ctx-swatch[aria-checked="true"] { border-color: var(--text); }
 .ctx-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; width: auto; }
 
 /* Live numbers keep a fixed width so changing digits never reflow the layout. */

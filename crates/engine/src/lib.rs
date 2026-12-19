@@ -11,8 +11,10 @@ pub mod io;
 pub mod params;
 pub mod resample;
 pub mod stats;
+#[cfg(windows)]
+pub mod wasapi;
 
 pub use chain::Chain;
 pub use effect::{Effect, EffectFactory, EffectInfo, EffectRegistry};
-pub use graph::{Bus, BusControl, BusState, Graph, GraphCmd, GraphHandle, Node};
+pub use graph::{Bus, BusControl, BusState, DuckControl, DuckSettings, Graph, GraphCmd, GraphHandle, Node};
 pub use params::{ParamKind, ParamSpec, Params};

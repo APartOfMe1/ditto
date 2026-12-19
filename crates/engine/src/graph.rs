@@ -29,6 +29,11 @@ pub trait Node: Send {
     fn voice_open(&self) -> bool {
         true
     }
+    /// Return false to keep the live voice off the mic (the virtual cable)
+    /// while you still hear it yourself (hold-to-trigger).
+    fn voice_to_mic(&self) -> bool {
+        true
+    }
     /// Called when the engine (re)starts at a sample rate. May allocate.
     fn prepare(&mut self, _sample_rate: f32) {}
 }
@@ -106,6 +111,64 @@ pub fn gain_to_db(g: f32) -> f32 {
     }
 }
 
+/// Ducking: lowers the voice on the mic while a clip, song or replay is
+/// being sent there, so it comes through clearly.
+#[derive(Debug, Clone, Copy, Serialize, serde::Deserialize, PartialEq)]
+#[serde(default)]
+pub struct DuckSettings {
+    pub enabled: bool,
+    /// How far the voice goes down, in dB.
+    pub depth_db: f32,
+    /// How fast it goes down once something plays, and comes back after.
+    pub attack_ms: f32,
+    pub release_ms: f32,
+}
+
+impl Default for DuckSettings {
+    fn default() -> Self {
+        Self { enabled: false, depth_db: 10.0, attack_ms: 15.0, release_ms: 400.0 }
+    }
+}
+
+impl DuckSettings {
+    /// Keeps every value in a sensible range.
+    pub fn clamped(self) -> Self {
+        Self { enabled: self.enabled, depth_db: self.depth_db.clamp(0.0, 40.0), attack_ms: self.attack_ms.clamp(1.0, 500.0), release_ms: self.release_ms.clamp(20.0, 3000.0) }
+    }
+}
+
+/// Ducking settings shared with the audio thread.
+#[derive(Debug)]
+pub struct DuckControl {
+    enabled: AtomicBool,
+    depth_db: AtomicU32,
+    attack_ms: AtomicU32,
+    release_ms: AtomicU32,
+}
+
+impl DuckControl {
+    pub fn new(s: &DuckSettings) -> Arc<Self> {
+        let c = Arc::new(Self { enabled: AtomicBool::new(false), depth_db: AtomicU32::new(0), attack_ms: AtomicU32::new(0), release_ms: AtomicU32::new(0) });
+        c.set(s);
+        c
+    }
+
+    pub fn set(&self, s: &DuckSettings) {
+        let s = s.clamped();
+        self.depth_db.store(s.depth_db.to_bits(), Ordering::Relaxed);
+        self.attack_ms.store(s.attack_ms.to_bits(), Ordering::Relaxed);
+        self.release_ms.store(s.release_ms.to_bits(), Ordering::Relaxed);
+        self.enabled.store(s.enabled, Ordering::Relaxed);
+    }
+
+    fn get(&self, a: &AtomicU32) -> f32 {
+        f32::from_bits(a.load(Ordering::Relaxed))
+    }
+}
+
+/// A bus louder than this, going to the mic, ducks the voice (about -50 dBFS).
+const DUCK_THRESHOLD: f32 = 0.003;
+
 pub struct Bus {
     pub ctl: Arc<BusControl>,
     pub node: Box<dyn Node>,
@@ -136,6 +199,12 @@ pub struct Graph {
     sample_rate: f32,
     /// "Mute all": when set, nothing reaches the mic or your ears (meters still move).
     pub silence: Arc<AtomicBool>,
+    pub duck: Arc<DuckControl>,
+    /// Current voice gain from ducking (1 = not ducked), and whether a bus
+    /// was sending to the mic in the last block.
+    duck_gain: f32,
+    duck_active: bool,
+    duck_env: Vec<f32>,
 }
 
 /// The UI side of a running graph.
@@ -175,6 +244,10 @@ impl Graph {
             trash: ttx,
             sample_rate: 48_000.0,
             silence: Arc::new(AtomicBool::new(false)),
+            duck: DuckControl::new(&DuckSettings::default()),
+            duck_gain: 1.0,
+            duck_active: false,
+            duck_env: vec![1.0; MAX_BLOCK],
         };
         (g, GraphHandle { cmds: Mutex::new(ctx), trash: Mutex::new(trx) })
     }
@@ -232,27 +305,34 @@ impl Graph {
         self.chain.process(input);
 
         let open = self.buses.iter().all(|b| b.node.voice_open());
+        let to_mic = open && self.buses.iter().all(|b| b.node.voice_to_mic());
         for b in &mut self.buses {
             b.node.observe(&self.raw[..n], input);
         }
 
         mic.fill(0.0);
         ear.fill(0.0);
+        // Ducking follows what went to the mic in the last block (one block
+        // late, well inside any attack time).
+        let ducking = self.fill_duck_env(n);
         // Meters show this block's loudest sample; mix_into only raises them.
         self.voice.peak.store(0, Ordering::Relaxed);
-        mix_into(&self.voice, input, open, mic, ear);
+        mix_into(&self.voice, input, (to_mic, open), ducking.then_some(&self.duck_env[..n]), mic, ear);
 
         // Several nodes can share one channel (previews): meter the loudest.
         for b in &self.buses {
             b.ctl.peak.store(0, Ordering::Relaxed);
         }
+        let mut to_mic_now = false;
         for b in &mut self.buses {
             let s = &mut self.scratch[..n];
             s.fill(0.0);
             if b.node.render(s) {
-                mix_into(&b.ctl, s, true, mic, ear);
+                let (peak, sent) = mix_into(&b.ctl, s, (true, true), None, mic, ear);
+                to_mic_now |= sent && peak > DUCK_THRESHOLD;
             }
         }
+        self.duck_active = to_mic_now;
         if self.silence.load(Ordering::Relaxed) {
             mic.fill(0.0);
             ear.fill(0.0);
@@ -266,18 +346,47 @@ pub fn prepared_chain(mut chain: Chain, sample_rate: f32) -> Box<Chain> {
     Box::new(chain)
 }
 
+impl Graph {
+    /// Fills `duck_env` with the voice's mic gain for the next `n` samples.
+    /// Returns false when ducking is off and fully released (gain 1).
+    fn fill_duck_env(&mut self, n: usize) -> bool {
+        let d = &self.duck;
+        let enabled = d.enabled.load(Ordering::Relaxed);
+        if !enabled && self.duck_gain >= 1.0 {
+            return false;
+        }
+        let target = if enabled && self.duck_active { db_to_gain(-d.get(&d.depth_db)) } else { 1.0 };
+        let coef = |ms: f32| 1.0 - (-1.0 / (ms.max(0.1) * self.sample_rate / 1000.0)).exp();
+        let k = if target < self.duck_gain { coef(d.get(&d.attack_ms)) } else { coef(d.get(&d.release_ms)) };
+        let mut g = self.duck_gain;
+        for e in &mut self.duck_env[..n] {
+            g += (target - g) * k;
+            *e = g;
+        }
+        // Snap to the end so release finishes instead of creeping forever.
+        if (g - target).abs() < 1e-4 {
+            g = target;
+        }
+        self.duck_gain = g;
+        true
+    }
+}
+
+/// `open` is (may reach the mic, may reach the ear) on top of the bus's own
+/// routing; `duck` scales what goes to the mic, per sample. Returns the
+/// block's peak and whether it was sent to the mic.
 #[inline]
-fn mix_into(ctl: &BusControl, src: &[f32], open: bool, mic: &mut [f32], ear: &mut [f32]) {
-    let muted = ctl.mute.load(Ordering::Relaxed) || !open;
+fn mix_into(ctl: &BusControl, src: &[f32], open: (bool, bool), duck: Option<&[f32]>, mic: &mut [f32], ear: &mut [f32]) -> (f32, bool) {
+    let muted = ctl.mute.load(Ordering::Relaxed) || !(open.0 || open.1);
     let g = if muted { 0.0 } else { ctl.gain() };
     let mut peak = 0.0f32;
-    let to_mic = ctl.to_mic.load(Ordering::Relaxed);
-    let to_ear = ctl.to_ear.load(Ordering::Relaxed);
+    let to_mic = ctl.to_mic.load(Ordering::Relaxed) && open.0;
+    let to_ear = ctl.to_ear.load(Ordering::Relaxed) && open.1;
     for i in 0..src.len() {
         let v = src[i] * g;
         peak = peak.max(v.abs());
         if to_mic {
-            mic[i] += v;
+            mic[i] += duck.map_or(v, |d| v * d[i]);
         }
         if to_ear {
             ear[i] += v;
@@ -286,6 +395,7 @@ fn mix_into(ctl: &BusControl, src: &[f32], open: bool, mic: &mut [f32], ear: &mu
     if peak > f32::from_bits(ctl.peak.load(Ordering::Relaxed)) {
         ctl.peak.store(peak.to_bits(), Ordering::Relaxed);
     }
+    (peak, to_mic && g > 0.0)
 }
 
 #[cfg(test)]
@@ -360,6 +470,72 @@ mod tests {
         let mut input = [0.5f32; 4];
         g.process(&mut input, &mut mic, &mut ear);
         assert_eq!(mic, [0.5; 4]);
+    }
+
+    struct MicGate(Arc<AtomicBool>);
+    impl Node for MicGate {
+        fn voice_to_mic(&self) -> bool {
+            self.0.load(Ordering::Relaxed)
+        }
+        fn render(&mut self, out: &mut [f32]) -> bool {
+            out.fill(0.25);
+            true
+        }
+    }
+
+    #[test]
+    fn a_node_can_keep_the_voice_off_the_mic_only() {
+        let voice = BusControl::new("voice", "Voice", &st(0.0, true, true));
+        let gate = Arc::new(AtomicBool::new(false));
+        let mut buses = Vec::with_capacity(4);
+        buses.push(Bus { ctl: BusControl::new("clips", "Clips", &st(0.0, true, false)), node: Box::new(MicGate(gate.clone())) });
+        let (mut g, _h) = Graph::new(Chain::empty(), voice, buses);
+        let (mut mic, mut ear) = ([0.0f32; 4], [0.0f32; 4]);
+        g.process(&mut [0.5f32; 4], &mut mic, &mut ear);
+        assert_eq!(mic, [0.25; 4], "clips still reach the mic, the voice doesn't");
+        assert_eq!(ear, [0.5; 4], "you still hear yourself");
+        gate.store(true, Ordering::Relaxed);
+        g.process(&mut [0.5f32; 4], &mut mic, &mut ear);
+        assert_eq!(mic, [0.75; 4]);
+    }
+
+    #[test]
+    fn ducking_lowers_the_voice_on_the_mic_while_a_clip_plays() {
+        let voice = BusControl::new("voice", "Voice", &st(0.0, true, true));
+        let clip = Arc::new(AtomicBool::new(false));
+        struct Clip(Arc<AtomicBool>);
+        impl Node for Clip {
+            fn render(&mut self, out: &mut [f32]) -> bool {
+                let on = self.0.load(Ordering::Relaxed);
+                out.fill(if on { 0.1 } else { 0.0 });
+                on
+            }
+        }
+        let mut buses = Vec::with_capacity(4);
+        buses.push(Bus { ctl: BusControl::new("clips", "Clips", &st(0.0, true, false)), node: Box::new(Clip(clip.clone())) });
+        let (mut g, _h) = Graph::new(Chain::empty(), voice, buses);
+        g.prepare(48_000.0);
+        let run = |g: &mut Graph, blocks: usize| {
+            let (mut mic, mut ear) = ([0.0f32; 480], [0.0f32; 480]);
+            for _ in 0..blocks {
+                g.process(&mut [0.5f32; 480], &mut mic, &mut ear);
+            }
+            (mic[479], ear[479])
+        };
+        // Off by default: a clip doesn't change the voice.
+        clip.store(true, Ordering::Relaxed);
+        assert!((run(&mut g, 20).0 - 0.6).abs() < 1e-4);
+
+        g.duck.set(&DuckSettings { enabled: true, depth_db: 20.0, attack_ms: 10.0, release_ms: 100.0 });
+        let (mic, ear) = run(&mut g, 20); // 200 ms: fully ducked
+        assert!((mic - (0.05 + 0.1)).abs() < 2e-3, "voice at -20 dB plus the clip: {mic}");
+        assert!((ear - 0.5).abs() < 1e-6, "your own monitor isn't ducked");
+
+        clip.store(false, Ordering::Relaxed);
+        let (mic, _) = run(&mut g, 2); // 20 ms into a 100 ms release
+        assert!(mic > 0.05 && mic < 0.4, "{mic}");
+        let (mic, _) = run(&mut g, 100);
+        assert!((mic - 0.5).abs() < 1e-3, "back to full: {mic}");
     }
 
     #[test]

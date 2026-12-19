@@ -12,9 +12,15 @@ A real-time voice changer for Windows, built to run next to games. Your mic goes
    Needs Rust 1.84+ and the Visual Studio C++ build tools (for whisper.cpp; their bundled CMake is found automatically).
 3. Run `target\release\ditto.exe`. In Discord, set **Input Device** to **CABLE Output (VB-Audio Virtual Cable)**.
 
-### Portable
+### Your data
 
-Ditto keeps everything in one data folder: settings, presets, clips, songs, models, extensions and themes. Nothing goes to AppData. By default it's `data\` next to the exe; `portable.json` beside the exe points elsewhere, and **Settings › Storage** can move it. Copy the exe and the folder to back up or move to another PC (VB-Cable still needs installing there). The UI fonts are bundled, so it works offline.
+Ditto keeps everything in one data folder: settings, presets, clips, songs, models, extensions and themes. By default that's `%LOCALAPPDATA%\Ditto`, so the exe can live anywhere (Downloads, Program Files, a games folder) and needs no installer or admin rights. **Settings › Storage** shows the folder and can move it (it copies everything, then switches). The UI fonts are bundled, so it works offline.
+
+**Portable mode:** if a `data` folder or a `portable.json` is next to `ditto.exe`, Ditto keeps its data there instead (`portable.json` can point anywhere, e.g. `{ "data_dir": "D:\\DittoData" }`). Use this to run from a USB drive; copy the exe and the folder to move to another PC (VB-Cable still needs installing there).
+
+### Sharing it
+
+`ditto.exe` is the whole app: the UI, fonts, themes and whisper.cpp are built in and the C runtime is linked statically, so nothing else ships beside it. The other PC needs the WebView2 runtime (built into Windows 11 and current Windows 10) and VB-Cable to be heard in Discord or games. Speech models download from Settings when wanted. The exe is unsigned, so SmartScreen asks once (More info › Run anyway). Tagged releases on GitHub attach it as `ditto-<tag>-windows-x64.exe`.
 
 ## What's in it
 
@@ -53,7 +59,7 @@ In code, the UI uses `t('library.saved_title', { title })` (from `js/i18n.js`) a
 ## Developing
 
 ```
-crates/engine     audio I/O (cpal/WASAPI), graph, buses, lock-free params, stats
+crates/engine     audio I/O (cpal, plus a low-latency WASAPI backend), graph, buses, ducking, lock-free params, stats
 crates/effects    built-in effects
 crates/host       settings, presets, hotkeys, MIDI, modules, extensions, Effect Builder, WASM sandbox
 crates/modules    Library, Time-Warp, Vocoder, speech worker
@@ -62,7 +68,7 @@ apps/ditto        the Tauri app: API, remote server, extension protocol, UI in a
 ```
 
 - **UI work without Rust:** `python -m http.server 5174` from the repo root and open http://localhost:5174/apps/ditto/ui/; it runs against an in-memory mock (`js/mock.js`, `dev/`). Serving the root lets the mock load the built-in themes from `crates/host/themes`. The app embeds the UI at compile time, so rebuild to see UI changes in the real app.
-- **Tests:** `cargo test --workspace` (106 tests). One more needs a downloaded model:
+- **Tests:** `cargo test --workspace` (114 tests). One more needs a downloaded model:
   ```powershell
   $env:DITTO_TEST_MODEL = "data\models\whisper\ggml-base.en.bin"; $env:DITTO_TEST_WAV = "some-speech.wav"
   cargo test -p ditto-modules --release transcribes_real_speech -- --ignored --nocapture
@@ -72,11 +78,12 @@ apps/ditto        the Tauri app: API, remote server, extension protocol, UI in a
   - `ditto.exe --script steps.json` starts audio and runs `[["method", {args}, wait_ms], …]`, printing results and events.
   - `ditto.exe --dump-state` prints the UI state (used to refresh the browser mock).
   - `DITTO_DEBUG_TRIGGERS=1` logs what trigger listening hears.
+  - `DITTO_DEBUG_AUDIO=1` logs each device's format and block sizes in low-latency mode.
   - `DITTO_DIAG=1` makes the UI log every element that changes size, plus the page's scroll position, to stderr. It found the 125%-scaling wobble.
 
 ## Known limits
 
-- **Latency is about 47 ms** (Windows shared mode: 10 ms blocks in and out, plus about 17 ms for the pitch shifter). Getting under 20 ms needs a custom WASAPI low-latency/exclusive backend; cpal doesn't offer one.
+- **Latency:** about 47 ms in the standard mode (10 ms blocks in and out, plus about 17 ms for the pitch shifter). **Settings › Audio › Low-latency mode** uses WASAPI low-latency shared mode (`IAudioClient3`) for the shortest blocks each driver allows; many USB mics stay at 10 ms there, so **Exclusive mic** takes the mic in exclusive mode (often 3 ms blocks). Measured here with a HyperX SoloCast and VB-Cable: 47.5 ms standard, about 37 ms low-latency, about 26 ms with the exclusive mic, of which 17.5 ms is the pitch shifter. Presets without pitch shifting land under 10 ms. Settings › About shows the mode in use; if a device refuses, Ditto falls back to the standard mode and says why.
 - **The pitch shifter is the classic, cheap kind**: a little warbly on big shifts.
-- **Trigger phrases go out over your mic too** (Ditto hears the word as you say it), and fire about half a second to a second after you finish speaking.
+- **Trigger phrases go out over your mic too** (Ditto hears the word as you say it), and fire about half a second to a second after you finish speaking, unless you hold the optional **Trigger key** (Settings › Library & speech) while saying them: your voice stays off the mic and the clip plays right after you let go.
 - **Not built yet:** AI voice in your own voice, and AI stem splitting for songs. Both need large model runtimes.

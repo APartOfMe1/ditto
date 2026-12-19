@@ -1865,6 +1865,12 @@
    "hold": false
   },
   {
+   "id": "library.trigger_hold",
+   "name": "Say a trigger phrase privately (mic off while held)",
+   "module": "library",
+   "hold": true
+  },
+  {
    "id": "timewarp.hold.ff",
    "name": "Time-Warp: Fast-forward (hold)",
    "module": "timewarp",

@@ -244,7 +244,31 @@ export function mixer(snap) {
     'div.col', { style: { gap: '10px' }, 'data-part': 'mixer' },
     h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('voice.mixer')), h('span.muted', { style: { fontSize: '12px' } }, t('voice.mic_you_legend'))),
     h('div.console', main.map(strip), previews.length ? h('span.console-divider', t('voice.only_you')) : null, previews.map(strip)),
+    duckRow(snap),
   );
+}
+
+/** Ducking: the voice dips on the mic while clips, songs or replays play. */
+function duckRow(snap) {
+  const d = { enabled: false, depth_db: 10, attack_ms: 15, release_ms: 400, ...(snap.settings?.ducking ?? {}) };
+  const send = debounce((patch) => api.call('set_ducking', patch).catch((e) => ditto.toast(String(e))), 60);
+  const slider = (key, label, min, max, step, fmt) => {
+    const out = h('span.mono.muted', { style: { fontSize: '12px', minWidth: '56px', textAlign: 'right' } }, fmt(d[key]));
+    const fill = (v) => `${((v - min) / (max - min)) * 100}%`;
+    return h('label.row.duck-slider', { style: { gap: '8px' } },
+      h('span.muted', { style: { fontSize: '12px', minWidth: '58px' } }, label),
+      h('input', { type: 'range', min, max, step, value: d[key], 'aria-label': label, style: { width: '120px', '--fill': fill(d[key]) }, onInput: (e) => { const v = Number(e.target.value); d[key] = v; out.textContent = fmt(v); e.target.style.setProperty('--fill', fill(v)); send({ [key]: v }); } }),
+      out);
+  };
+  const details = h('div.row.wrap', { style: { gap: '18px', display: d.enabled ? '' : 'none' } },
+    slider('depth_db', t('voice.duck_amount'), 0, 30, 1, (v) => `−${v} dB`),
+    slider('attack_ms', t('voice.duck_attack'), 1, 200, 1, (v) => `${v} ms`),
+    slider('release_ms', t('voice.duck_release'), 50, 2000, 10, (v) => `${v} ms`));
+  return h('div.col.duck-row', { style: { gap: '8px' } },
+    h('div.row', { style: { justifyContent: 'space-between', gap: '12px' } },
+      h('div.col', { style: { gap: 0 } }, h('span', t('voice.duck_title')), h('span.muted', { style: { fontSize: '12px' } }, t('voice.duck_note'))),
+      switchEl(d.enabled, async (on) => { d.enabled = on; details.style.display = on ? '' : 'none'; await api.call('set_ducking', { enabled: on }); }, t('voice.duck_title'))),
+    details);
 }
 
 ditto.registerPage({

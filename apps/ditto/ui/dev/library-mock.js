@@ -2,11 +2,13 @@
 import { registerMock } from '../js/mock.js';
 
 const titles = ['yes', 'no', 'hello', 'nice shot', 'behind you', 'going to', 'not', 'what', 'absolutely not', 'good game', 'thank you', "let's go", 'one more game', 'I', 'am', 'do', 'that'];
+// One take with a trim, for the trim editor.
+const mockTake = { trim: [330, 1080], auto_trim: [330, 1080], file_ms: 1400 };
 const clips = titles.map((t, i) => ({ id: `c${i}`, title: t, needs_title: false, text: '', kind: t.includes(' ') ? 'phrase' : 'word', tags: i % 3 ? [] : ['reaction'], delivery: null, trigger: null, pad: i < 3 ? i + 1 : null, gain_db: 0, through_fx: false, favorite: i === 2, takes: 1 + (i % 3), best: 0, ms: 300 + i * 40, peaks: Array.from({ length: 48 }, (_, k) => Math.round(255 * Math.sin((Math.PI * (k + 0.5)) / 48) * (0.4 + 0.6 * Math.abs(Math.sin(k * 1.7 + i))))), plays: i, created: 1000 - i, playing: false }));
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim();
 
-const cols = [{ id: 'soundboard', name: 'Soundboard', clips: ['c0', 'c1', 'c2'], pads: { 1: 'c0', 2: 'c1', 3: 'c2' } }];
-const colView = (k) => ({ id: k.id, name: k.name, count: k.clips.length, pads: Object.keys(k.pads).length });
+const cols = [{ id: 'soundboard', name: 'Soundboard', clips: ['c0', 'c1', 'c2'], pads: { 1: 'c0', 2: 'c1', 3: 'c2' }, colors: { c0: 'teal', c2: 'orange' }, page_names: { 0: 'Reactions' } }];
+const colView = (k) => ({ id: k.id, name: k.name, count: k.clips.length, pads: Object.keys(k.pads).length, page_names: k.page_names ?? {} });
 const withCols = (c) => ({ ...c, collections: cols.filter((k) => k.clips.includes(c.id)).map((k) => k.id) });
 let playingMock = [];
 let mockTick = 0;
@@ -14,13 +16,15 @@ let mockTick = 0;
 registerMock('library', (cmd, args, _s, emit) => {
   switch (cmd) {
     case 'collections': return cols.map(colView);
-    case 'collection_create': { const k = { id: args.name.toLowerCase().replace(/\W+/g, '-'), name: args.name, clips: [], pads: {} }; cols.push(k); emit?.('library:changed'); return colView(k); }
+    case 'collection_create': { const k = { id: args.name.toLowerCase().replace(/\W+/g, '-'), name: args.name, clips: [], pads: {}, colors: {}, page_names: {} }; cols.push(k); emit?.('library:changed'); return colView(k); }
     case 'collection_add': { const k = cols.find((x) => x.id === args.id); for (const c of args.clips) if (!k.clips.includes(c)) k.clips.push(c); return null; }
     case 'collection_remove': { const k = cols.find((x) => x.id === args.id); k.clips = k.clips.filter((c) => c !== args.clip); for (const p in k.pads) if (k.pads[p] === args.clip) delete k.pads[p]; return null; }
     case 'collection_rename': cols.find((x) => x.id === args.id).name = args.name; return null;
     case 'collection_delete': cols.splice(cols.findIndex((x) => x.id === args.id), 1); return null;
     case 'set_pad': { const k = cols.find((x) => x.id === args.id); for (const p in k.pads) if (k.pads[p] === args.clip) delete k.pads[p]; if (args.clip) { k.pads[args.pad] = args.clip; if (!k.clips.includes(args.clip)) k.clips.push(args.clip); } else delete k.pads[args.pad]; return null; }
-    case 'pads': { const k = cols.find((x) => x.id === args.id); return Object.entries(k.pads).map(([p, id]) => ({ ...withCols(clips.find((c) => c.id === id)), pad: Number(p) })); }
+    case 'pads': { const k = cols.find((x) => x.id === args.id); return Object.entries(k.pads).map(([p, id]) => ({ ...withCols(clips.find((c) => c.id === id)), pad: Number(p), color: k.colors?.[id] ?? null })); }
+    case 'set_pad_color': { const k = cols.find((x) => x.id === args.id); k.colors ??= {}; if (args.color) k.colors[args.clip] = args.color; else delete k.colors[args.clip]; return null; }
+    case 'set_page_name': { const k = cols.find((x) => x.id === args.id); k.page_names ??= {}; if (args.name?.trim()) k.page_names[args.page] = args.name.trim(); else delete k.page_names[args.page]; return null; }
     case 'play': case 'preview': {
       // Several at once, like the real player; each lasts 6 s here.
       const c = clips.find((x) => x.id === args.id);
@@ -54,7 +58,9 @@ registerMock('library', (cmd, args, _s, emit) => {
       const pieces = words.map((w) => ({ text: w, clip: clips.find((c) => norm(c.title) === w) ?? null }));
       return { pieces, missing: pieces.filter((p) => !p.clip).map((p) => p.text) };
     }
-    case 'get': return { ...clips.find((c) => c.id === args.id), take_list: [{ file: 'x', ms: 400, peaks: clips[0].peaks }] };
+    case 'get': return { ...clips.find((c) => c.id === args.id), take_list: [{ file: 'x', ms: mockTake.trim ? mockTake.trim[1] - mockTake.trim[0] : 1400, peaks: clips[0].peaks, ...mockTake }] };
+    case 'take_wave': return { peaks: Array.from({ length: args.bars ?? 240 }, (_, k) => { const x = k / (args.bars ?? 240); return x < 0.25 || x > 0.75 ? 8 : Math.round(255 * Math.abs(Math.sin(k * 0.37)) * Math.sin(Math.PI * (x - 0.25) * 2)); }), file_ms: 1400, trim: mockTake.trim, auto_trim: [330, 1080] };
+    case 'set_trim': { mockTake.trim = args.reset ? [330, 1080] : (args.start_ms > 0 || args.end_ms < 1400 ? [args.start_ms, args.end_ms] : null); return clips.find((c) => c.id === args.id); }
     default: return null;
   }
 });

@@ -1,3 +1,8 @@
 [resolver]
 # Pick dependency versions that build on the installed Rust (1.84).
 incompatible-rust-versions = "fallback"
+
+# Link the C/C++ runtime into ditto.exe so it runs on a PC without the
+# Visual C++ Redistributable. whisper.cpp's CMake build picks this up too.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,7 +1,7 @@
 // Library page: search, clips, clip editor, sentence builder, pads, recording.
 
 import { h, clear, svg, icons, debounce } from '../dom.js';
-import { switchEl, segmented, confirmBox, contextMenu, prompt, captureHotkey, dragSource, dropTarget } from '../controls.js';
+import { switchEl, segmented, confirmBox, contextMenu, prompt, captureHotkey, hotkeyPicker, dragSource, dropTarget } from '../controls.js';
 import { t } from '../i18n.js';
 import { ditto, rerender } from '../app.js';
 import { wave, fmtLen } from '../wave.js';
@@ -38,6 +38,10 @@ const DELIVERIES = ['neutral', 'question', 'emphatic', 'whisper', 'shout'];
 const kindName = (k) => ({ word: t('library.kind_word'), phrase: t('library.kind_phrase'), sound: t('library.kind_sound') })[k] ?? k;
 const deliveryName = (d) => ({ neutral: t('library.delivery_neutral'), question: t('library.delivery_question'), emphatic: t('library.delivery_emphatic'), whisper: t('library.delivery_whisper'), shout: t('library.delivery_shout') })[d] ?? d;
 const PADS_PER_PAGE = 16;
+const PAD_COLORS = {
+  red: () => t('library.color_red'), orange: () => t('library.color_orange'), yellow: () => t('library.color_yellow'), green: () => t('library.color_green'),
+  teal: () => t('library.color_teal'), blue: () => t('library.color_blue'), purple: () => t('library.color_purple'), pink: () => t('library.color_pink'),
+};
 
 // ---------------------------------------------------------------- recording dialog
 
@@ -378,6 +382,7 @@ function onSearchKey(e) {
 
 async function drawEditor() {
   const box = clear(els.editor);
+  if (ui.trimFor !== ui.selected) { ui.trim = null; ui.trimFor = ui.selected; }
   if (!ui.selected) return;
   let c;
   try {
@@ -451,12 +456,96 @@ async function drawEditor() {
         h('span.mono', `#${i + 1}`),
         wave(tk.peaks, { w: 220, h: 22, color: i === c.best ? 'var(--accent)' : 'var(--text-3)' }),
         h('span.mono.muted', fmtLen(tk.ms)),
+        h('button.btn.sm', { type: 'button', 'aria-pressed': String(ui.trim === i), class: tk.trim ? 'toggle-accent' : '', title: t('library.trim_explain'), onClick: () => { ui.trim = ui.trim === i ? null : i; drawEditor(); } }, t('library.trim')),
         i === c.best ? h('span.chip', t('library.best_chip')) : h('button.btn.sm', { type: 'button', onClick: () => save({ best: i }) }, t('library.make_best')),
-        h('button.btn.sm.icon-btn.danger', { type: 'button', 'aria-label': t('library.delete_take', { n: i + 1 }), onClick: async () => { if (await confirmBox(t('library.delete_take_confirm', { n: i + 1 }), c.take_list.length === 1 ? t('library.this_is_only_take_so') : t('library.audio_file_is_removed'))) { const v = await lib('delete_take', { id: c.id, take: i }); if (!v) ui.selected = null; await loadFacets(); search(); drawEditor(); } } }, svg(icons.trash, 14))))),
+        h('button.btn.sm.icon-btn.danger', { type: 'button', 'aria-label': t('library.delete_take', { n: i + 1 }), onClick: async () => { if (await confirmBox(t('library.delete_take_confirm', { n: i + 1 }), c.take_list.length === 1 ? t('library.this_is_only_take_so') : t('library.audio_file_is_removed'))) { ui.trim = null; const v = await lib('delete_take', { id: c.id, take: i }); if (!v) ui.selected = null; await loadFacets(); search(); drawEditor(); } } }, svg(icons.trash, 14))))),
+    ui.trim != null && c.take_list[ui.trim] ? trimEditor(c, ui.trim) : null,
     h('div.row', { style: { justifyContent: 'space-between' } },
       h('span.muted.mono', { style: { fontSize: '12px' } }, t('library.played_plays', { plays: c.plays })),
       h('button.btn.danger', { type: 'button', onClick: async () => { if (await confirmBox(t('library.delete_title_confirm', { title: c.title }), t('library.delete_takes_note', { count: c.takes }))) { await lib('delete', { id: c.id }); ui.selected = null; await loadFacets(); search(); drawEditor(); ditto.refresh(); } } }, t('library.delete_clip'))),
   ));
+}
+
+/**
+ * Trim editor for take `i` of clip `c`: the whole recording with two handles.
+ * Only the part between them plays; the file is never cut, so it can be
+ * widened again past what auto-trim picked.
+ */
+function trimEditor(c, i) {
+  const box = h('div.trim-editor', h('span.muted', '…'));
+  (async () => {
+    const w = await lib('take_wave', { id: c.id, take: i, bars: 240 });
+    const total = Math.max(1, w.file_ms);
+    let [a, b] = w.trim ?? [0, total];
+    const svgWave = wave(w.peaks, { w: 480, h: 64, color: 'var(--text-3)' });
+    svgWave.querySelector('svg')?.setAttribute('preserveAspectRatio', 'none');
+    const shadeL = h('div.trim-shade');
+    const shadeR = h('div.trim-shade');
+    const label = h('span.mono.muted', { style: { fontSize: '12px', whiteSpace: 'nowrap' } });
+    const handle = (which) => h('div.trim-handle', { role: 'slider', tabindex: 0, 'aria-label': which === 0 ? t('library.trim_start') : t('library.trim_end'), 'aria-valuemin': 0, 'aria-valuemax': total });
+    const hA = handle(0);
+    const hB = handle(1);
+    const view = h('div.trim-view', svgWave, shadeL, shadeR, hA, hB);
+    const pct = (ms) => `${(ms / total) * 100}%`;
+    const place = () => {
+      shadeL.style.left = '0';
+      shadeL.style.width = pct(a);
+      shadeR.style.left = pct(b);
+      shadeR.style.right = '0';
+      hA.style.left = pct(a);
+      hB.style.left = pct(b);
+      hA.setAttribute('aria-valuenow', Math.round(a));
+      hB.setAttribute('aria-valuenow', Math.round(b));
+      label.textContent = t('library.trim_range', { start: fmtLen(a), end: fmtLen(b), len: fmtLen(b - a) });
+    };
+    const MIN = 50;
+    const setEdge = (which, ms) => {
+      ms = Math.round(Math.min(total, Math.max(0, ms)));
+      if (which === 0) a = Math.min(ms, b - MIN);
+      else b = Math.max(ms, a + MIN);
+      place();
+    };
+    const commit = async () => {
+      try {
+        await lib('set_trim', { id: c.id, take: i, start_ms: Math.round(a), end_ms: Math.round(b) });
+        drawEditor();
+      } catch (e) {
+        ditto.toast(String(e));
+      }
+    };
+    for (const [el, which] of [[hA, 0], [hB, 1]]) {
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        const r = view.getBoundingClientRect();
+        const move = (ev) => setEdge(which, ((ev.clientX - r.left) / r.width) * total);
+        const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); commit(); };
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+      });
+      el.addEventListener('keydown', (e) => {
+        const step = e.shiftKey ? 100 : 10;
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        setEdge(which, (which === 0 ? a : b) + (e.key === 'ArrowLeft' ? -step : step));
+      });
+      el.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') commit(); });
+    }
+    place();
+    clear(box).append(
+      view,
+      h('div.row.wrap', { style: { justifyContent: 'space-between', gap: '8px' } },
+        label,
+        h('div.row.wrap', { style: { gap: '6px' } },
+          h('button.btn.sm', { type: 'button', onClick: () => lib('preview', { id: c.id, take: i }) }, svg(icons.play, 12), ` ${t('library.preview')}`),
+          w.auto_trim
+            ? h('button.btn.sm', { type: 'button', onClick: async () => { await lib('set_trim', { id: c.id, take: i, reset: true }); drawEditor(); } }, t('library.trim_reset_auto'))
+            : null,
+          h('button.btn.sm', { type: 'button', onClick: () => { a = 0; b = total; place(); commit(); } }, t('library.trim_whole')),
+          h('button.btn.sm', { type: 'button', onClick: () => { ui.trim = null; drawEditor(); } }, t('common.done')))),
+      h('span.muted', { style: { fontSize: '12px' } }, t('library.trim_explain')));
+  })().catch((e) => { clear(box).append(h('span.muted', String(e))); });
+  return box;
 }
 
 // ---------------------------------------------------------------- sentence builder
@@ -582,12 +671,15 @@ async function padsCard() {
     if (c) {
       const key = ditto.hotkeyFor(`library.play.${c.id}`);
       grid.append(droppable(dragSource(h('button.pad', {
-        type: 'button', class: ui.playing.has(c.id) ? 'playing' : '', title: c.title, 'data-clip': c.id,
+        type: 'button', class: ui.playing.has(c.id) ? 'playing' : '', title: c.title, 'data-clip': c.id, 'data-color': c.color ?? null,
         onClick: () => play(c),
         onContextmenu: (e) => contextMenu(e, [
           { label: t('library.play_to_mic'), onClick: () => play(c) },
           { label: t('library.preview_only_me'), onClick: () => play(c, true) },
           { label: t('library.edit_clip'), onClick: () => { ui.selected = c.id; drawEditor(); els.editor.scrollIntoView({ block: 'nearest' }); } },
+          null,
+          { header: t('library.pad_colour') },
+          { swatches: [null, ...Object.keys(PAD_COLORS)].map((v) => ({ value: v, label: v ? PAD_COLORS[v]() : t('library.color_none'), checked: (c.color ?? null) === v })), onPick: (color) => lib('set_pad_color', { id: board.id, clip: c.id, color }).then(refreshAll) },
           null,
           { label: t('library.remove_from_pad'), danger: true, onClick: () => lib('set_pad', { id: board.id, pad: n }).then(refreshAll) },
         ]),
@@ -604,7 +696,12 @@ async function padsCard() {
       h('div.row', { style: { gap: '8px', minWidth: 0 } }, h('span.label', t('library.pads')), boardPick),
       h('div.row', { style: { gap: '4px' } },
         h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.previous_page'), disabled: ui.padPage === 0, onClick: () => { ui.padPage--; refreshAll(); } }, svg(icons.left, 14)),
-        h('span.mono.muted', { style: { fontSize: '12px' } }, `${ui.padPage + 1}/${pages}`),
+        h('button.pad-page-name', { type: 'button', title: t('library.rename_page'), onClick: async () => {
+          const name = await prompt(t('library.page_name_title', { n: ui.padPage + 1 }), board.page_names?.[ui.padPage] ?? '', t('library.page_name_placeholder'));
+          if (name == null) return;
+          await lib('set_page_name', { id: board.id, page: ui.padPage, name });
+          refreshAll();
+        } }, board.page_names?.[ui.padPage] ? `${board.page_names[ui.padPage]} · ${ui.padPage + 1}/${pages}` : `${ui.padPage + 1}/${pages}`),
         h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.next_page'), onClick: () => { ui.padPage++; refreshAll(); } }, svg(icons.right, 14)),
         h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.stop_all_clips'), title: t('library.stop_all_clips'), onClick: () => lib('stop') }, svg(icons.stop, 12)))),
     grid,
@@ -808,6 +905,9 @@ ditto.registerSettings({
         h('p.muted', { style: { margin: 0 } }, t('library.ditto_can_name_your_recordings')),
         h('label.row', { style: { justifyContent: 'space-between' } }, h('div.col', { style: { gap: 0 } }, h('span', t('library.listen_for_trigger_phrases')), h('span.muted', { style: { fontSize: '12px' } }, `${t('library.triggers_about')}${cfg.triggers ? '' : ` ${t('library.triggers_off_by_default')}`}`)),
           switchEl(cfg.triggers, async (on) => { await set({ triggers: on }); if (on && !sp.models.some((m) => m.installed)) ditto.toast(t('library.download_speech_model_first')); }, t('library.listen_for_trigger_phrases'))),
+        h('div.row', { style: { justifyContent: 'space-between', gap: '16px' } },
+          h('div.col', { style: { gap: 0 } }, h('span', t('library.trigger_key')), h('span.muted', { style: { fontSize: '12px' } }, t('library.trigger_key_explain'))),
+          h('div.row', { style: { flexShrink: 0 } }, hotkeyPicker('library.trigger_hold', ditto.hotkeyFor('library.trigger_hold'), async () => { await ditto.refresh(); rerender(); }))),
         h('label.row', { style: { justifyContent: 'space-between' } }, h('span', t('library.name_new_recordings_automatically')), switchEl(sp.transcribe, async (on) => { await lib('set_speech', { transcribe: on }); }, t('library.name_recordings_automatically'))),
         h('div.col', { style: { gap: '0' } }, sp.models.map(modelRow)),
         sp.models.some((m) => m.installed) ? null : h('span.muted', { style: { fontSize: '12px' } }, t('library.download_one_to_start_it')),

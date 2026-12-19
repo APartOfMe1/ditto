@@ -2,6 +2,7 @@
 //! audio engine lifecycle. The desktop app is a thin shell around [`Host`].
 
 pub mod composite;
+pub mod cpu;
 pub mod extensions;
 pub mod host;
 pub mod midi;

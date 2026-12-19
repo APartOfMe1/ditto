@@ -48,6 +48,15 @@ async function audioSection(box, snap) {
       deviceSelect(t('settings.send_to_what_others_hear'), devices.outputs, a.send, t('settings.cable_input_vb_audio'), (v) => { a.send = v; apply(); }),
       deviceSelect(t('settings.monitor_what_you_hear'), devices.outputs, a.monitor, t('settings.windows_default_output'), (v) => { a.monitor = v; apply(); }),
       h('label.row', { style: { justifyContent: 'space-between' } }, h('span', t('settings.monitoring_device_on')), switchEl(a.monitor_enabled, (on) => { a.monitor_enabled = on; apply(); }, t('settings.monitoring_device_on'))),
+      h('label.row', { style: { justifyContent: 'space-between', gap: '16px' } },
+        h('span.col', { style: { gap: '2px' } }, h('span', t('settings.low_latency')), h('span.muted', { style: { fontSize: '12px' } }, t('settings.low_latency_note'))),
+        switchEl(!!a.low_latency, (on) => { a.low_latency = on; apply(); }, t('settings.low_latency'))),
+      a.low_latency
+        ? h('label.row', { style: { justifyContent: 'space-between', gap: '16px' } },
+            h('span.col', { style: { gap: '2px' } }, h('span', t('settings.exclusive_mic')), h('span.muted', { style: { fontSize: '12px' } }, t('settings.exclusive_mic_note'))),
+            switchEl(!!a.exclusive_mic, (on) => { a.exclusive_mic = on; apply(); }, t('settings.exclusive_mic')))
+        : null,
+      a.low_latency && e.running && e.backend?.fallback ? h('div.notice.warn', t('settings.low_latency_fell_back', { error: e.backend.fallback })) : null,
       cableFound
         ? h('div.notice', svg(icons.check, 16), h('span', tx('settings.cable_found')))
         : h('div.notice.warn', t('settings.vb_audio_cable_is_not')),
@@ -190,6 +199,18 @@ async function appearanceSection(box, snap) {
       segmented([['strip', t('settings.player_strip')], ['page', t('settings.player_page')], ['sidebar', t('settings.player_sidebar')]], ({ page: 'page', window: 'page', sidebar: 'sidebar' })[snap.settings.appearance.player_position] ?? 'strip', async (v) => { await api.call('set_player_position', { value: v }); await ditto.refresh(); }, t('settings.player_position')))));
 }
 
+/** "Low latency · 3.0 ms periods · exclusive mic", "Standard", or why low latency isn't running. */
+function backendText(b) {
+  if (!b) return '—';
+  if (b.low_latency) {
+    const parts = [t('settings.backend_low_latency')];
+    if (b.period_ms) parts.push(t('settings.backend_period', { ms: b.period_ms.toFixed(1) }));
+    if (b.exclusive_mic) parts.push(t('settings.backend_exclusive'));
+    return parts.join(' · ');
+  }
+  return b.fallback ? t('settings.backend_standard_fallback') : t('settings.backend_standard');
+}
+
 async function appSection(box, snap) {
   const about = (await api.call('about').catch(() => null)) ?? {};
   const stat = (label, key, note) => h('div.row', { style: { justifyContent: 'space-between' } },
@@ -200,8 +221,10 @@ async function appSection(box, snap) {
     h('div.row', { style: { justifyContent: 'space-between' } }, h('span', t('settings.version')), h('span.mono', about.version ? `v${about.version}` : '—')),
     about.data_dir ? h('div.row', { style: { justifyContent: 'space-between', gap: '16px' } }, h('span', t('settings.data_folder')), h('button.link.mono', { type: 'button', style: { fontSize: '12px', textAlign: 'right', overflowWrap: 'anywhere' }, onClick: () => api.call('open_folder', {}) }, about.data_dir)) : null,
     stat(t('settings.latency'), 'latency', t('settings.from_your_mic_to_virtual')),
+    h('div.row', { style: { justifyContent: 'space-between', gap: '16px' } }, h('span', t('settings.audio_backend')), h('b.mono', { style: { textAlign: 'right' } }, backendText(about.backend))),
     stat(t('settings.sample_rate'), 'rate'),
-    stat(t('settings.dropouts'), 'dropouts', t('settings.moments_audio_couldnt_keep_up'))));
+    stat(t('settings.dropouts'), 'dropouts', t('settings.moments_audio_couldnt_keep_up')),
+    stat(t('settings.cpu_use'), 'cpu', t('settings.cpu_use_note'))));
   box.append(h('div.card.col', { style: { gap: '14px' } },
     h('h2', t('settings.app_startup')),
     h('label.row', { style: { justifyContent: 'space-between' } }, h('span', t('settings.start_minimized_to_tray')), switchEl(snap.settings.start_minimized, async (on) => { await api.call('set_start_minimized', { on }); ditto.refresh(); }, t('settings.start_minimized'))),

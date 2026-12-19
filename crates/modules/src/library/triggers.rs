@@ -32,7 +32,9 @@ pub struct Segment {
 pub const MAX_SECS: f32 = 4.0;
 const END_SILENCE_MS: f32 = 350.0;
 const MIN_LOUD_MS: f32 = 120.0;
-const PREROLL_SECS: f32 = 0.15;
+pub const PREROLL_SECS: f32 = 0.15;
+/// Longest stretch the hold-to-trigger key sends to speech recognition.
+pub const MAX_HOLD_SECS: f32 = 8.0;
 
 impl Default for Vad {
     fn default() -> Self {

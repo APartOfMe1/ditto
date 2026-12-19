@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same Rust as .cargo/config.toml and rust-version in Cargo.toml expect.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.84.0"
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # The text checker: every key the code uses is in en.json, every line
+      # there is used, and every {placeholder} gets a value.
+      - name: Text checker
+        run: cargo test -p ditto-strings --locked
+
+      - name: Tests
+        run: cargo test --workspace --locked

@@ -267,6 +267,7 @@ pub struct TapNode {
     processed: Arc<AtomicBool>,
     dropped: Arc<AtomicUsize>,
     open: Arc<AtomicBool>,
+    off_mic: Arc<AtomicBool>,
 }
 
 #[derive(Clone)]
@@ -275,6 +276,8 @@ pub struct TapControl {
     pub processed: Arc<AtomicBool>,
     /// Silence the live voice while false (used by Time-Warp hold).
     pub voice_open: Arc<AtomicBool>,
+    /// Keep the live voice off the mic (you still hear it) while true.
+    pub off_mic: Arc<AtomicBool>,
     dropped: Arc<AtomicUsize>,
 }
 
@@ -289,11 +292,11 @@ impl Tap {
     /// engine reports its real rate).
     pub fn new(history_secs: f32, rate: u32) -> (Tap, TapNode, TapControl) {
         let (tx, rx) = RingBuffer::new(192_000);
-        let ctl = TapControl { processed: Arc::new(AtomicBool::new(false)), voice_open: Arc::new(AtomicBool::new(true)), dropped: Arc::new(AtomicUsize::new(0)) };
+        let ctl = TapControl { processed: Arc::new(AtomicBool::new(false)), voice_open: Arc::new(AtomicBool::new(true)), off_mic: Arc::new(AtomicBool::new(false)), dropped: Arc::new(AtomicUsize::new(0)) };
         let cap = (history_secs * rate as f32) as usize;
         (
             Tap { rx, total: 0, history: VecDeque::with_capacity(cap), history_cap: cap, take: None, take_cap: 120 * rate as usize, dropped: 0 },
-            TapNode { tx, processed: ctl.processed.clone(), dropped: ctl.dropped.clone(), open: ctl.voice_open.clone() },
+            TapNode { tx, processed: ctl.processed.clone(), dropped: ctl.dropped.clone(), open: ctl.voice_open.clone(), off_mic: ctl.off_mic.clone() },
             ctl,
         )
     }
@@ -384,6 +387,10 @@ impl Node for TapNode {
     fn voice_open(&self) -> bool {
         self.open.load(Ordering::Relaxed)
     }
+
+    fn voice_to_mic(&self) -> bool {
+        !self.off_mic.load(Ordering::Relaxed)
+    }
 }
 
 // ------------------------------------------------------------ clean-up
@@ -450,6 +457,12 @@ pub fn trim(x: &[f32], rate: u32) -> Option<Vec<f32>> {
     if v.len() < min_len {
         return None;
     }
+    edge_fades(&mut v, rate);
+    Some(v)
+}
+
+/// A 4 ms fade in and 20 ms fade out, so a cut never clicks.
+pub fn edge_fades(v: &mut [f32], rate: u32) {
     let n = v.len();
     let fin = (rate as usize * 4 / 1000).min(n / 2);
     let fout = (rate as usize * 20 / 1000).min(n / 2);
@@ -459,7 +472,6 @@ pub fn trim(x: &[f32], rate: u32) -> Option<Vec<f32>> {
     for i in 0..fout {
         v[n - 1 - i] *= i as f32 / fout as f32;
     }
-    Some(v)
 }
 
 pub fn fade(v: &mut [f32], n: usize) {
