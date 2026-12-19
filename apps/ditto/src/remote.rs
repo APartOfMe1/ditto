@@ -437,7 +437,9 @@ mod tests {
         s.read_to_end(&mut raw).unwrap();
         let out = String::from_utf8_lossy(&raw);
         let code = out[9..12].parse().unwrap();
-        (code, out.split("\r\n\r\n").nth(1).unwrap_or("").to_string())
+        // Split once: the body itself has blank lines (\r\n\r\n once git checks
+        // the page out with CRLF endings, as it does on Windows CI).
+        (code, out.split_once("\r\n\r\n").map_or("", |(_, body)| body).to_string())
     }
 
     #[test]
