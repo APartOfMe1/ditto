@@ -1,27 +1,85 @@
 name: Release
 
+# Two ways to release:
+# - Actions tab > Release > Run workflow, and type the version (1.2.0). The
+#   prepare job sets that version in Cargo.toml and Cargo.lock, renames
+#   "## Unreleased" in CHANGELOG.md to "## 1.2.0 - <today>", commits that to
+#   master, tags v1.2.0 and pushes both. The release job then builds it.
+# - Or do those edits yourself and push a v1.2.0 tag; only the release job runs.
+
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, like 1.2.0 (the notes under Unreleased in CHANGELOG.md become its notes)"
+        required: true
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
-    runs-on: windows-latest
+  prepare:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set version and commit
+        id: bump
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error::Run this from the master branch"; exit 1
+          fi
+          version="${VERSION#v}"
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "::error::$tag already exists"; exit 1
+          fi
+          python3 tools/release_version.py "$version" "$(date -u +%F)"
+          # The release job builds with --locked, so check Cargo.lock now,
+          # before anything is pushed.
+          cargo metadata --locked --format-version 1 >/dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Release $tag"
+          fi
+          git tag "$tag"
+          git push --atomic origin HEAD:master "refs/tags/$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: prepare
+    # Runs after prepare, or alone when a tag is pushed (prepare is skipped).
+    if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    runs-on: windows-latest
+    env:
+      TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.ref }}
 
       # The tag, Cargo.toml and CHANGELOG.md must agree: the app compares its
       # own version with the latest release to offer updates.
       - name: Check version and notes
         shell: pwsh
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           $version = $env:TAG.TrimStart('v')
           $cargo = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
@@ -54,8 +112,6 @@ jobs:
       # installer wraps the same file.
       - name: Portable
         shell: pwsh
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           $exe = "target/release/ditto.exe"
           $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
@@ -67,8 +123,6 @@ jobs:
 
       - name: Installer
         shell: pwsh
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
           choco install innosetup -y --no-progress
           $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
@@ -89,7 +143,6 @@ jobs:
       - name: Publish
         shell: pwsh
         env:
-          TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $download = @'
