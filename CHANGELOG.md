@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.1 - 2026-12-19
+
 ### New
 
 - Play audio from YouTube, web pages and running apps through your mic. The Media page puts them all in one queue and lets you set cue points for YouTube videos.
