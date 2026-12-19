@@ -3,6 +3,7 @@ name = "ditto-effects"
 description = "Ditto's built-in effects"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 ditto-strings.workspace = true

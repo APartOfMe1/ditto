@@ -1,23 +1,23 @@
-# Sharing
+# Sharing extensions and presets
 
-Anything you make can be shared as one `.vxpack` file.
+To share a single builder effect, code effect, module or theme, click **Share** on its card under **Extensions** and save the `.vxpack` file.
+
+For a preset, click **Share preset** on the Voice page and send the copied text. The other person can paste it using **Import** above their preset list.
 
 ## Making a pack
 
-Press **Share** on a card on the Extensions page and choose where to save. Builder effects, code effects, modules and themes can all be shared this way.
+If your preset uses custom effects, bundle them together. Otherwise the preset will still load, but Ditto will list the missing effects.
 
-Presets are shared differently: **Share preset** on the Voice page copies the preset as text, which a friend pastes with **Import** above their preset list. To ship presets with your effects, put the preset files (from `presets/` in your data folder) in a pack's `presets/` folder.
-
-A `.vxpack` is an ordinary zip file, so you can also make one by hand:
+A `.vxpack` is a ZIP archive with a 200 MB limit after extraction. For one extension, put `manifest.json` at the root.
 
 ```
 my-pack.vxpack
-├── manifest.json        ← one extension at the root…
+├── manifest.json        ← one extension at the root
 ├── effect.wat
 └── README.md
 ```
 
-or several things at once:
+For several extensions, give each one its own folder. Copy preset files from `presets/` in your data folder into the pack's `presets/` folder.
 
 ```
 night-kit.vxpack
@@ -34,19 +34,14 @@ night-kit.vxpack
     └── demon-radio.json
 ```
 
-A pack may be up to 200 MB unpacked.
+## Installing and updating
 
-## Installing
+Drop the pack onto Ditto or choose **Extensions > Install .vxpack**. Review the contents and requested permissions before you confirm the installation.
 
-Drop the file onto Ditto's window, or use **Extensions › Install .vxpack**. Ditto first shows what's inside and every permission it asks for; nothing is installed until you agree.
-
-- Installing an extension with the same `id` as one you have replaces it. That's how updates work: bump `version` and share again. Its saved storage is kept.
-- If an update asks for new permissions, it stays off until the user approves them.
-- A preset that uses effects the other person doesn't have still loads; Ditto lists what's missing. Put builder or code effects in the same pack as the presets that use them.
+Ditto replaces an existing extension with the same `id` and keeps its saved data. To publish an update, keep the `id`, increase `version` and share the pack again. If the update requests extra permissions, the extension stays off until the user approves them.
 
 ## Before you share
 
-- Give it a clear `name`, `description` and `author`, and a `version`.
-- Ask for as few permissions as possible.
-- Include a `README.md` saying what it does and how to use it; it's shipped with the pack.
-- For code effects written in Rust or C, ship the compiled `.wasm`. Including the source is kind but optional.
+Check the `name`, `description`, `author` and `version` in the manifest. Request only the permissions you use. Include a `README.md` with instructions for anyone installing the pack.
+
+For effects written in Rust or C, include the compiled `.wasm` file. You can include the source too.

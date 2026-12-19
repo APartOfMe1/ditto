@@ -1,48 +1,43 @@
 # Builder effects
 
-The Effect Builder makes a new effect out of the ones Ditto already has. No code. The result behaves like any built-in effect: it shows up in **Add effect**, works in presets, and can be shared.
+Suppose you use the same combination of pitch shift, distortion and echo in several presets. The Effect Builder lets you save that chain as one effect, with a knob for pitch and everything else set the way you like it. You can then choose it from **Add effect** or share it.
 
-Open it with **Extensions › Build an effect**, or **Edit** on a builder effect's card.
+Open **Extensions > Build an effect** to start, or click **Edit** on an existing effect's card.
 
 ## Blocks
 
-An effect is a row of **blocks**, run left to right, like a small preset inside one effect. Any effect can be a block: built-in effects, code effects, and other builder effects (but not the effect itself).
+Each effect in the chain is a block. Ditto processes blocks from left to right. You can use built-in effects, code effects and other builder effects. A builder effect can't include itself.
 
-For each block you can set:
+Each block has the same settings as on the Voice page. Use **Earlier** and **Later** to change the order, or switch a block off to hear what it adds.
 
-- **Its settings**, the same controls the effect has on the Voice page.
-- **Wet / dry**: how much of the block's output replaces what went into it. 100% is only the block's output; 50% blends the two, which is handy for parallel distortion or subtle doubling.
-- **On / off**, to compare without removing it.
-- **Earlier / Later** to reorder.
+**Wet / dry** blends the processed signal with the sound going into the block. At 100% you hear only the processed signal. Try 50% on a distortion block to keep some of the original voice.
 
 ## Knobs
 
-Tick **Show as a knob on the effect** under any setting. That setting becomes one of the finished effect's own controls: it appears on the effect's tile and in its settings on the Voice page, and presets save it. Everything you didn't make a knob stays fixed at the value you set here.
+Check **Show as a knob on the effect** under a setting to make it adjustable from the Voice page. The knob appears on the tile and in the effect settings. Presets remember its value. Other settings keep the values you gave them in the builder.
 
 ## Movement
 
-Movement makes a setting change by itself. Add one under **Movement**, then pick:
+Under **Movement**, choose how a setting should change as you speak.
 
 | Type | What it does | Speed setting |
 |---|---|---|
 | **LFO** | Sweeps the setting up and down in a smooth wave | How fast, 0.05 to 12 Hz |
 | **Loudness** | Follows how loud you are: the louder you talk, the further the setting moves | Release, 20 to 1000 ms: how quickly it falls back when you go quiet |
 
-**Target** is the setting it moves, and **Amount** is how far, in that setting's own units, up (positive) or down (negative) from where you set it. Examples:
+Set **Target** to the setting you want to change. **Amount** is the distance from its starting value, in that setting's units. Positive values move it up and negative values move it down.
 
-- A filter's cutoff with an LFO at 0.3 Hz: a slow "wah".
-- Drive amount with Loudness: grit only when you shout.
-- Pitch Shift semitones with a small LFO: a wobbly, seasick voice.
+Try an LFO at 0.3 Hz on a filter cutoff for a slow wah, or a smaller sweep on Pitch Shift for a slight wobble. For distortion that gets stronger as you raise your voice, connect **Loudness** to Drive.
 
-## Trying it
+## Preview and save
 
-**Preview** plays your voice through the effect as you edit, either on its own or after your current preset. Others hear the preview too, since it runs on your real voice; turn on Clean voice first if you'd rather they didn't.
+**Preview** sends your live mic through the effect, either alone or after your current preset. People in the call can hear the preview too. Turn on **Clean voice** first if you want them to hear your unprocessed voice.
 
-**Save** keeps it. **Save and add to my voice** also adds it to the end of your current preset.
+Click **Save** to keep the effect. **Save and add to my voice** also puts it at the end of your current preset.
 
-## The file
+## Editing the JSON
 
-Builder effects are saved as JSON in `effects/user.<name>.json`. You can edit them by hand; Ditto reloads them when the file changes.
+Ditto reloads `effects/user.<name>.json` when you save the file. Here's a complete example.
 
 ```json
 {
@@ -71,4 +66,4 @@ Builder effects are saved as JSON in `effects/user.<name>.json`. You can edit th
 | `knobs[]` | `block` (0-based index) and `param` to expose; `name` is the label (defaults to the setting's name). |
 | `mods[]` | `kind` is `lfo` or `envelope`; `rate` is Hz for an LFO or release in ms for an envelope; `depth` is in the setting's units. |
 
-Every effect's id and setting ids, with their ranges and units, are listed on the [effect reference](effects) page of this guide, generated from the effects you have installed.
+The [effect reference](effects) lists the IDs, ranges and units for the effects installed on your PC.

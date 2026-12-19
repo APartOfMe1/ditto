@@ -2,9 +2,11 @@
 
 mod api;
 mod browser;
+mod changelog;
 mod ext_api;
 mod remote;
 mod tray;
+mod update;
 
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -157,6 +159,9 @@ fn main() {
         return;
     }
 
+    // After an update: wait for the old copy to exit and tidy up after it.
+    update::after_start(&args);
+
     let mut host = match build_host() {
         Ok(h) => h,
         Err(e) => {
@@ -254,6 +259,8 @@ fn main() {
                     }
                 })
                 .build(app)?;
+
+            update::start(app.handle().clone(), host.clone());
 
             // Remote control (Stream Deck, phone); restarted when its settings change.
             let mut remote_server = remote::start(&host);

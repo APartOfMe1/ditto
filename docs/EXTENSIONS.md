@@ -1,12 +1,18 @@
 # Extending Ditto
 
-The extension reference lives in [`apps/ditto/ui/docs/extensions/`](../apps/ditto/ui/docs/extensions/index.md). It is built into Ditto and shown under **Extensions › Guide**, so it always matches the version you're running.
+Open **Extensions > Guide** in Ditto for the docs that shipped with your version. The **Effect reference** there lists the IDs and settings for every effect you have installed.
 
-- [Overview](../apps/ditto/ui/docs/extensions/index.md): the four kinds of extension, manifests, safety
-- [Builder effects](../apps/ditto/ui/docs/extensions/builder.md): no-code effects and their JSON
-- [Themes](../apps/ditto/ui/docs/extensions/themes.md): CSS variables and `data-part` hooks
-- [Code effects](../apps/ditto/ui/docs/extensions/code-effects.md): the WebAssembly interface, limits, `.wat` and Rust examples
-- [Modules](../apps/ditto/ui/docs/extensions/modules.md): the page sandbox, SDK, permissions and every method
-- [Sharing](../apps/ditto/ui/docs/extensions/sharing.md): `.vxpack` files
+The app builds the guide from these files.
 
-Inside Ditto the Guide also has an **Effect reference** generated from the installed effects, listing every effect id and setting.
+| Guide | When to use it |
+| --- | --- |
+| [Overview](../apps/ditto/ui/docs/extensions/index.md) | Choose an extension type and set up its manifest. |
+| [Builder effects](../apps/ditto/ui/docs/extensions/builder.md) | Combine effects in the editor or edit the JSON by hand. |
+| [Themes](../apps/ditto/ui/docs/extensions/themes.md) | Change colors and fonts or style a specific control with `data-part`. |
+| [Code effects](../apps/ditto/ui/docs/extensions/code-effects.md) | Write a WebAssembly effect using the `.wat` or Rust examples and check the runtime limits. |
+| [Modules](../apps/ditto/ui/docs/extensions/modules.md) | Add a page or hotkey action using the JavaScript SDK. Check permissions and sandbox restrictions here. |
+| [Sharing](../apps/ditto/ui/docs/extensions/sharing.md) | Package extensions and presets in a `.vxpack` file. |
+
+## Licensing your extensions
+
+Ditto is licensed under the GNU GPL v3 (see [LICENSE](../LICENSE)). As an additional permission under section 7 of the GPL, you may make and share extensions (Builder effects, themes, code effects, modules and `.vxpack` files) that work with Ditto through the extension interfaces described here, under any license you choose, including closed-source ones. This doesn't apply to changes to Ditto itself.

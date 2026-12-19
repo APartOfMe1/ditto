@@ -89,6 +89,12 @@ pub struct Settings {
     pub modules: BTreeMap<String, serde_json::Value>,
     /// Lower the voice on the mic while clips or songs play (off by default).
     pub ducking: ditto_engine::DuckSettings,
+    /// Look for new versions on GitHub (only downloads when asked).
+    pub check_updates: bool,
+    /// The version the user chose to skip, so it isn't offered again.
+    pub skip_version: Option<String>,
+    /// The version whose "What's new" was last shown.
+    pub last_seen_version: Option<String>,
 }
 
 impl Default for Settings {
@@ -110,6 +116,9 @@ impl Default for Settings {
             controls: ControlSettings::default(),
             modules: BTreeMap::new(),
             ducking: Default::default(),
+            check_updates: true,
+            skip_version: None,
+            last_seen_version: None,
         }
     }
 }
@@ -126,5 +135,6 @@ mod tests {
         assert!(s.audio.monitor_enabled);
         assert_eq!(s.appearance.theme, "studio");
         assert!(!s.ducking.enabled, "ducking is off unless turned on");
+        assert!(s.check_updates, "update checks are on unless turned off");
     }
 }

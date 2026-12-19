@@ -3,6 +3,7 @@ name = "ditto-modules"
 description = "Ditto's built-in modules: Voice Library, Time-Warp, Vocoder"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 rust-version.workspace = true
 
 [dependencies]

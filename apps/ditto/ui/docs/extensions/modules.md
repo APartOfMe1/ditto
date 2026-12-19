@@ -1,15 +1,10 @@
 # Modules
 
-A module is a web page that becomes part of Ditto: it gets its own entry in the sidebar, can add hotkey actions, and can control presets, the Voice Library, the vocoder and Time-Warp through a small API. Modules are written in HTML, CSS and JavaScript.
+A module adds a page to Ditto's sidebar. Write the page in HTML, CSS and JavaScript, then use the SDK to control presets, Library clips, the vocoder and Time-Warp.
 
-Some things a module can do:
+Choose **Extensions > New from template > Module** to try it. The example switches to a random preset when you click a button or trigger the **Random preset** action. The voice roulette example below shows how to wire up both.
 
-- A "voice roulette" that switches to a random preset on a hotkey, or every 30 seconds.
-- A custom soundboard layout, or a sentence builder for one game's callouts.
-- A stream tool that plays a clip when a hotkey or MIDI pad fires and counts how often.
-- A bridge to an online service (with the `network` permission), such as reacting to chat.
-
-**Extensions › New from template › Module** creates one with a page, a button and a "Random preset" hotkey action.
+You can use the same approach to put your team's callouts on a soundboard or count how often you play a clip from a MIDI pad. If you want to respond to events from a chat service, request the `network` permission.
 
 ## Manifest
 
@@ -44,28 +39,27 @@ Actions are named `ext.<extension id>.<action id>` everywhere else in Ditto (hot
 
 ## The page
 
-Ditto loads your page from `http://dext.localhost/<id>/<entry>`. It can load its own files (scripts, styles, images, sounds) by relative path, and any file in its folder or subfolders.
+Ditto serves the page at `http://dext.localhost/<id>/<entry>`. Use relative paths for scripts, styles, images and sounds inside the module folder or its subfolders.
 
-Include the SDK in the `<head>`:
+Include the SDK in the page's `<head>`.
 
 ```html
 <link rel="stylesheet" href="/_ditto/sdk.css">
 <script src="/_ditto/sdk.js"></script>
 ```
 
-`sdk.css` gives you Ditto's fonts and the user's theme colours as CSS variables (`--bg`, `--surface`, `--surface-2`, `--surface-3`, `--line`, `--line-2`, `--text`, `--text-2`, `--muted`, `--accent`, `--accent-ink`, `--info`, `--warn`, `--danger`, `--radius`), plus simple styles for `.card`, `.btn`, `.btn.primary`, `.row` and `.muted`. Colours update when the user changes theme.
+`sdk.css` gives you Ditto's fonts and the user's theme colors as CSS variables (`--bg`, `--surface`, `--surface-2`, `--surface-3`, `--line`, `--line-2`, `--text`, `--text-2`, `--muted`, `--accent`, `--accent-ink`, `--info`, `--warn`, `--danger`, `--radius`), plus simple styles for `.card`, `.btn`, `.btn.primary`, `.row` and `.muted`. Colors update when the user changes theme.
 
-Your page stays loaded while Ditto runs, even when another page is showing, so actions and timers keep working. When you save a file in the folder, Ditto reloads the page.
+Switching to another page leaves the module running, so timers and hotkey actions still work. Saving a file in the module folder reloads the page.
 
-### What the page can't do
+### Sandbox restrictions
 
-For safety the page runs in a sandboxed frame:
+- To use `fetch`, WebSocket or remote assets such as scripts and images, request `network` in the manifest. The user must approve it first.
+- Store data with `ditto.storage`. The frame blocks `localStorage`, cookies and IndexedDB.
+- Build dialogs into the page. The frame blocks `alert`, `confirm`, `prompt`, pop-ups, form submissions and nested frames.
+- The page can't access other extensions, Ditto's own pages, local files outside the module, the microphone or the camera.
 
-- No internet access (`fetch`, WebSocket, loading remote scripts or images) unless the manifest asks for `network` and the user approved it.
-- No `localStorage`, cookies or IndexedDB: use `ditto.storage` instead.
-- No `alert`, `confirm`, `prompt`, pop-up windows, form submission or nested frames. Build dialogs into the page.
-- No access to files on the PC, other extensions, or Ditto's own pages.
-- Microphone and camera access are blocked. Audio from your page plays on the PC's default output, not into Ditto's mixer. To play sound to the mic, record or import it into the Library and play it from there.
+Audio from the page goes to the PC's default output. To send a sound through Ditto's mic mix, record or import it into the Library and play the clip from there.
 
 ## The SDK
 
@@ -93,11 +87,11 @@ const all = await ditto.storage.get();       // everything you saved, as an obje
 
 ### Storage
 
-`ditto.storage` keeps JSON values under string keys, saved in `ext-data/<id>.json` in the data folder. It survives restarts and updates of your extension. Everything together may be up to 5 MB. Removing the extension doesn't delete it.
+`ditto.storage` saves JSON values under string keys in `ext-data/<id>.json` in the data folder. The 5 MB limit applies to all keys combined. Data survives restarts and updates, and stays on disk if you remove the extension.
 
 ## Permissions
 
-A module only gets what its manifest asks for and the user approved. Ask for as little as you need: people see the list when they install your module.
+List only the permissions your module uses. Users review the list at installation, and the module can use only the permissions they approve.
 
 | Permission | Lets the module |
 |---|---|
@@ -109,7 +103,7 @@ A module only gets what its manifest asks for and the user approved. Ask for as 
 | `timewarp` | Trigger Time-Warp bindings and replays |
 | `network` | Connect to the internet (any address) |
 
-Calling something without the permission rejects with an error that names the missing permission.
+If a call fails a permission check, the rejected promise names the missing permission.
 
 ## Methods
 
@@ -262,6 +256,6 @@ ditto.on('state', show);   // also catches presets changed elsewhere
 
 ## Debugging
 
-- If the page doesn't appear in the sidebar, check its card on the Extensions page for an error, and that it's turned on.
-- Errors from `ditto.call` reject the promise: wrap calls in `try`/`catch` and show the message.
-- `ditto.toast(...)` is a quick way to see values while you work.
+If the sidebar entry is missing, open **Extensions**. Check that the module is on and look for errors on its card.
+
+Wrap `await ditto.call(...)` in `try` / `catch` to display the error message when a call fails. Use `ditto.toast(...)` to inspect a value without leaving the page.

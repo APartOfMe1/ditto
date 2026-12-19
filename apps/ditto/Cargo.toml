@@ -3,6 +3,7 @@ name = "ditto"
 description = "Ditto — real-time voice changer"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 rust-version.workspace = true
 
 [build-dependencies]
@@ -20,11 +21,15 @@ ditto-modules.workspace = true
 tauri = { version = "2", features = ["tray-icon", "unstable"] }
 rfd = "0.14"
 tauri-plugin-single-instance = "2"
+# Updates (same versions the modules crate already uses).
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 # Same versions Tauri's WebView2 layer uses (for the Media browser's hooks).
 webview2-com = "0.38"
-windows = { version = "0.61", features = ["Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile = "3"

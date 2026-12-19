@@ -1,25 +1,25 @@
-# Making things for Ditto
+# Extending Ditto
 
-You can add four kinds of things to Ditto. The first needs no code at all; the others are plain files you write in any text editor.
+If you want to combine effects you already use, start with the Effect Builder. For a custom filter, start with a code effect. If you want a soundboard with your own layout, build a module.
 
-| Kind | What it can do | You write | Lives in |
-|---|---|---|---|
-| [Builder effect](builder.md) | A new voice effect made by chaining built-in effects, with your own knobs and movement | Nothing: Extensions › Build an effect | `effects/user.<name>.json` |
-| [Theme](themes.md) | Recolour or restyle the whole app | CSS | `themes/<name>/theme.css`, or an extension |
-| [Code effect](code-effects.md) | Any audio processing you can write: filters, distortion, delays, pitch tricks | WebAssembly (text `.wat`, or Rust, C, Zig… compiled to `.wasm`) | `extensions/<id>/` |
-| [Module](modules.md) | A new page in the sidebar, hotkey actions, and control over presets, clips, the vocoder and Time-Warp | HTML, CSS and JavaScript | `extensions/<id>/` |
+| Guide | What you can build | Where to edit it |
+|---|---|---|
+| [Builder effects](builder.md) | A chain of effects with its own knobs and modulation | **Extensions > Build an effect** or `effects/user.<name>.json` |
+| [Themes](themes.md) | Custom colors, fonts and layouts | `themes/<name>/theme.css` or a theme extension |
+| [Code effects](code-effects.md) | A filter, delay or other audio processor in WebAssembly | `.wat` or `.wasm` files in `extensions/<id>/` |
+| [Modules](modules.md) | A sidebar page with hotkey actions and access to Ditto's API | HTML, CSS and JavaScript in `extensions/<id>/` |
 
-All paths are inside your data folder (Settings › Storage shows where it is).
+Paths start in your data folder. You can find it in **Settings > Storage**.
 
 ## Getting started
 
-- **Extensions › New from template** makes a working starter of a code effect, a module or a theme, already turned on. Open its folder with the **Folder** button on its card.
-- Edit and save. Ditto notices changes about a second later and reloads the effect, page or theme. You don't need to restart.
-- If something is wrong (a typo in `manifest.json`, a missing file, an effect that won't compile) the card shows the error in red.
+Choose **Extensions > New from template** and pick a code effect, module or theme. Ditto enables the example right away. Click **Folder** on its card to open the files in your editor.
 
-## What every extension has
+Save a change and give Ditto a second to reload. If nothing changes, check the card for errors in red. A typo in `manifest.json`, a missing file or a compiler error can stop a reload.
 
-An extension is a folder in `extensions/` with a `manifest.json`:
+## Manifest
+
+Each folder under `extensions/` needs a `manifest.json`. This example adds a page called Roulette and requests permission to switch voice presets.
 
 ```json
 {
@@ -50,14 +50,14 @@ An extension is a folder in `extensions/` with a `manifest.json`:
 
 File paths in the manifest are relative to the extension's folder and may not leave it.
 
-## Safety
+## Permissions and safety
 
-- Anything that appears in `extensions/` without going through Ditto (copied in by hand, unzipped, downloaded) stays **off** until you look at it and turn it on. Turning it on grants exactly the permissions its manifest lists.
-- If an update asks for more permissions than you approved, it switches off until you approve again.
-- Code effects run in a sandbox with no access to anything but their own memory: no files, no network, no clock. If one takes too long or crashes, Ditto bypasses it and shows a warning instead of glitching your audio.
-- Module pages run in a locked-down frame. They can't reach the internet without the `network` permission, can't read your files, and can only talk to Ditto through `ditto.call`, which checks permissions on every request.
-- Themes are CSS only. They can change how Ditto looks, not what it does.
+If you copy an extension into `extensions/` yourself, Ditto leaves it off. Review the permissions on its card before you enable it. If an update requests additional permissions, Ditto disables the extension until you approve them.
+
+Code effects have access only to their own memory. They can't read files, use the network or check the clock. If an effect crashes or takes too long, Ditto bypasses it and shows a warning.
+
+Modules run in a sandboxed frame. They can't read your files and need the `network` permission to go online. Ditto checks permissions on each `ditto.call` request. Themes contain only CSS.
 
 ## Sharing
 
-Every card has a **Share** button that saves a `.vxpack` file. See [sharing](sharing.md).
+Click **Share** on the extension's card to save a `.vxpack`. See [Sharing](sharing.md) to include presets or bundle several extensions.

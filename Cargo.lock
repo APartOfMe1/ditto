@@ -996,7 +996,7 @@ dependencies = [
 
 [[package]]
 name = "ditto"
-version = "0.1.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "ditto-effects",
@@ -1004,20 +1004,23 @@ dependencies = [
  "ditto-host",
  "ditto-modules",
  "ditto-strings",
+ "native-tls",
  "rfd",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
  "tempfile",
+ "ureq",
  "webview2-com",
  "windows 0.61.3",
 ]
 
 [[package]]
 name = "ditto-effects"
-version = "0.1.0"
+version = "1.1.0"
 dependencies = [
  "ditto-engine",
  "ditto-strings",
@@ -1026,7 +1029,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-engine"
-version = "0.1.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -1039,7 +1042,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-host"
-version = "0.1.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -1059,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-modules"
-version = "0.1.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "ditto-engine",
@@ -1081,14 +1084,14 @@ dependencies = [
 
 [[package]]
 name = "ditto-strings"
-version = "0.1.0"
+version = "1.1.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "ditto-whisper"
-version = "0.1.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "cc",

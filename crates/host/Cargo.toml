@@ -3,6 +3,7 @@ name = "ditto-host"
 description = "Ditto host: registries, presets, storage, hotkeys, modules"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 rust-version.workspace = true
 
 [dependencies]

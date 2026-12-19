@@ -1,12 +1,12 @@
 # Themes
 
-A theme is a CSS file that restyles Ditto. Most themes only change colours, which takes a dozen lines; you can also change fonts, sizes, corners and the look of individual parts.
+Open **Settings > Appearance** and select a theme to see its CSS. Try changing `--accent` in the editor. The preview updates as you type. If you started with a built-in theme, **Save** creates a copy called `custom` in `themes/custom/theme.css`.
 
-## Three ways to make one
+## Working in a text editor
 
-- **Settings › Appearance**: pick a theme, then edit its CSS in the box below and press Save. Editing a built-in theme saves your version as a new theme called `custom`, in `themes/custom/theme.css`. Changes preview live as you type.
-- **A file**: create `themes/<name>/theme.css` in your data folder. It appears in Settings › Appearance.
-- **An extension**, so it can be shared as a `.vxpack`: **Extensions › New from template › Theme** creates one with a manifest:
+Create `themes/<name>/theme.css` in your data folder. The theme will appear in **Settings > Appearance**.
+
+If you plan to share a `.vxpack`, choose **Extensions > New from template > Theme**. The template includes a manifest like this one.
 
 ```json
 { "id": "night-owl", "name": "Night Owl", "kind": "theme", "theme": { "file": "theme.css" } }
@@ -14,9 +14,9 @@ A theme is a CSS file that restyles Ditto. Most themes only change colours, whic
 
 Ditto reloads the theme when you save the file.
 
-## Colours and sizes
+## Colors and sizes
 
-Everything in Ditto is drawn from these variables. Set them on `:root`:
+Set the variables you want to override on `:root`.
 
 ```css
 :root {
@@ -51,16 +51,17 @@ Everything in Ditto is drawn from these variables. Set them on `:root`:
 | `--gap`, `--pad` | Space between cards, and around the page |
 | `--rail-w` | Sidebar width |
 
-Ditto bundles Barlow, Barlow Semi Condensed and Azeret Mono. Any font installed on Windows also works by name, for example `--font-ui: "Segoe UI", sans-serif;`. A theme can't load font files from its folder, so anyone using a theme with another font needs that font installed; list a fallback after it.
+Ditto includes Barlow, Barlow Semi Condensed and Azeret Mono. You can also name any font installed on Windows, for example `--font-ui: "Segoe UI", sans-serif;`. Include a fallback for people who don't have the font installed. Ditto can't load fonts from a theme folder.
 
-Module pages made by extensions follow your theme's main colours automatically.
+Module pages inherit the main theme colors automatically.
 
 ## Styling specific parts
 
-For more than colours, target parts of the app with these stable hooks. They are kept the same between Ditto versions, unlike class names, which may change.
+Use `data-page` and `data-part` for selectors that need to work across releases. CSS class names can change.
 
-- `[data-page="voice"]` (also `library`, `timewarp`, `vocoder`, `extensions`, `settings`, or a module's id) is on the main area, so you can style one page.
-- `[data-part="…"]` marks individual parts:
+To style one page, target the main area with a selector such as `[data-page="voice"]`. Other page IDs include `library`, `timewarp`, `vocoder`, `media`, `extensions` and `settings`. A module page from an extension uses `ext.<id>`, for example `[data-page="ext.voice-roulette"]`.
+
+For individual controls, use `[data-part="fx-tile"]` or another part from this table.
 
 | Part | What it is |
 |---|---|
@@ -85,8 +86,6 @@ For more than colours, target parts of the app with these stable hooks. They are
 [data-page="vocoder"] { background: radial-gradient(circle at top, #1b2433, var(--bg) 60%); }
 ```
 
-## Tips
+## Checking your theme
 
-- Start from a built-in theme in Settings › Appearance and change a few colours; the editor shows its full CSS.
-- Keep enough contrast between `--text` and `--surface`, and between `--accent` and `--accent-ink`.
-- Heavy effects such as `backdrop-filter` or animated backgrounds cost GPU time, which games need too.
+Check that text is readable against its background, especially `--text` on `--surface` and `--accent-ink` on `--accent`. If you use `backdrop-filter` or animated backgrounds, try the theme while running a game to see how much GPU time it takes.

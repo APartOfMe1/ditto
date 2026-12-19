@@ -169,6 +169,37 @@ pub fn dispatch(host: &mut Host, method: &str, args: Value) -> Result<Value> {
             host.set_ducking(serde_json::from_value(d)?);
             serde_json::to_value(host.settings.ducking)?
         }
+        // ---------------------------------------------- updates and changelog
+        "changelog" => json!(crate::changelog::parse(crate::changelog::CHANGELOG)),
+        "whats_new" => {
+            use crate::changelog::{parse, whats_new, CHANGELOG, CURRENT};
+            let notes = whats_new(&parse(CHANGELOG), host.settings.last_seen_version.as_deref(), host.settings.tour_done);
+            if host.settings.last_seen_version.as_deref() != Some(CURRENT) {
+                host.settings.last_seen_version = Some(CURRENT.into());
+                host.save_settings();
+            }
+            json!(notes)
+        }
+        "update_status" => crate::update::status(),
+        "update_check" => {
+            crate::update::check_now();
+            Value::Null
+        }
+        "update_install" => {
+            crate::update::install();
+            Value::Null
+        }
+        "update_skip" => {
+            host.settings.skip_version = Some(arg(&args, "version")?);
+            host.save_settings();
+            crate::update::mark_skipped();
+            Value::Null
+        }
+        "set_check_updates" => {
+            host.settings.check_updates = arg(&args, "on")?;
+            host.save_settings();
+            Value::Null
+        }
         "set_start_minimized" => {
             host.settings.start_minimized = arg(&args, "on")?;
             host.save_settings();

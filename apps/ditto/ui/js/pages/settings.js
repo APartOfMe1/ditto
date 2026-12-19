@@ -4,6 +4,7 @@ import { t, tx } from '../i18n.js';
 import { h, clear, svg, icons, debounce } from '../dom.js';
 import { switchEl, prompt, captureHotkey, segmented } from '../controls.js';
 import { ditto, rerender, applyTheme, shortName } from '../app.js';
+import { openChangelog, installUpdate, showUpdateNotes, statusText } from '../update.js';
 
 const api = ditto.api;
 const ui = { section: 'audio', capturing: null };
@@ -213,6 +214,35 @@ function backendText(b) {
   return b.fallback ? t('settings.backend_standard_fallback') : t('settings.backend_standard');
 }
 
+/** Update checks, the current status and the changelog. */
+function updatesCard(snap) {
+  const line = h('span.muted', { style: { fontSize: '13px' } });
+  const buttons = h('div.row.wrap', { style: { gap: '8px' } });
+  const draw = (s) => {
+    clear(line).append(statusText(s));
+    clear(buttons);
+    const st = s?.state;
+    if (st === 'available') {
+      buttons.append(
+        h('button.btn.primary', { type: 'button', onClick: installUpdate }, t('update.update_to', { version: `v${s.version}` })),
+        h('button.btn', { type: 'button', onClick: () => showUpdateNotes(s) }, t('update.whats_new')));
+    } else {
+      buttons.append(h('button.btn', { type: 'button', disabled: ['checking', 'downloading', 'installing'].includes(st), onClick: () => api.call('update_check') }, t('update.check_now')));
+    }
+    buttons.append(h('button.btn', { type: 'button', onClick: openChangelog }, t('update.changelog')));
+  };
+  draw(null);
+  api.call('update_status').then(draw).catch(() => {});
+  ditto.onPage('update:status', draw);
+  return h('div.card.col', { style: { gap: '14px' } },
+    h('h2', t('update.title')),
+    h('label.row', { style: { justifyContent: 'space-between', gap: '16px' } },
+      h('span.col', { style: { gap: '2px' } }, h('span', t('update.auto_check')), h('span.muted', { style: { fontSize: '12px' } }, t('update.auto_check_note'))),
+      switchEl(snap.settings.check_updates !== false, async (on) => { await api.call('set_check_updates', { on }); ditto.refresh(); }, t('update.auto_check'))),
+    line,
+    buttons);
+}
+
 async function appSection(box, snap) {
   const about = (await api.call('about').catch(() => null)) ?? {};
   const stat = (label, key, note) => h('div.row', { style: { justifyContent: 'space-between' } },
@@ -227,6 +257,7 @@ async function appSection(box, snap) {
     stat(t('settings.sample_rate'), 'rate'),
     stat(t('settings.dropouts'), 'dropouts', t('settings.moments_audio_couldnt_keep_up')),
     stat(t('settings.cpu_use'), 'cpu', t('settings.cpu_use_note'))));
+  box.append(updatesCard(snap));
   box.append(h('div.card.col', { style: { gap: '14px' } },
     h('h2', t('settings.app_startup')),
     h('label.row', { style: { justifyContent: 'space-between' } }, h('span', t('settings.start_minimized_to_tray')), switchEl(snap.settings.start_minimized, async (on) => { await api.call('set_start_minimized', { on }); ditto.refresh(); }, t('settings.start_minimized'))),

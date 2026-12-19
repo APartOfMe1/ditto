@@ -73,6 +73,14 @@ export async function mockCall(method, args, emit) {
     case 'midi_learn': setTimeout(() => emit('midi:captured', { msg: 'cc:7', ch: 1 }), 600); return null;
     case 'builder_save': { const d = { ...args.def, id: args.def.id || `user.${args.def.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` }; mockExt.builder = mockExt.builder.filter((x) => x.id !== d.id).concat(d); return d.id; }
     case 'ext_call': return null;
+    case 'update_status': return { state: 'up_to_date', current: '1.1.0', version: null, notes: [], page: null, done: 0, total: 0, error: null, skipped: false, installed: false };
+    case 'update_check': setTimeout(() => emit('update:status', { state: 'up_to_date', current: '1.1.0', notes: [] }), 400); return null;
+    case 'set_check_updates': s.settings.check_updates = args.on; return null;
+    case 'whats_new': return [];
+    case 'changelog': return [
+      { version: '1.1.0', date: '2026-12-20', groups: [{ title: 'New', items: ['**Media page:** play YouTube, any web page or any running app through Ditto.', '**Installer** with Start menu and desktop shortcuts.'] }] },
+      { version: '1.0.0', date: '2026-12-19', groups: [{ title: 'New', items: ['First release.'] }] },
+    ];
     default: return null;
   }
 }

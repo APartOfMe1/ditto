@@ -3,6 +3,7 @@ name = "ditto-whisper"
 description = "Local speech-to-text (whisper.cpp) for naming clips and trigger phrases"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 rust-version.workspace = true
 links = "ditto_whisper"
 

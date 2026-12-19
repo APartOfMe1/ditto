@@ -21,10 +21,11 @@
     import './js/pages/settings.js';
     import './js/pages/controls.js';
     import './js/tour.js';
+    import { startUpdates } from './js/update.js';
     import { loadExtensions } from './js/pages/extensions.js';
     import { loadModulePages } from './js/modules.js';
     await loadModulePages();
-    boot().then(loadExtensions).catch((e) => {
+    boot().then(loadExtensions).then(startUpdates).catch((e) => {
       document.body.innerHTML = `<pre style="color:#FF5A3C;padding:24px">Ditto failed to start:\n${e?.stack ?? e}</pre>`;
     });
   </script>

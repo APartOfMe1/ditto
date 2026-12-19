@@ -16,6 +16,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The tag, Cargo.toml and CHANGELOG.md must agree: the app compares its
+      # own version with the latest release to offer updates.
+      - name: Check version and notes
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $cargo = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($cargo -ne $version) { throw "Tag $env:TAG doesn't match version $cargo in Cargo.toml" }
+          $notes = New-Object System.Collections.Generic.List[string]
+          $inside = $false
+          foreach ($line in Get-Content CHANGELOG.md) {
+            if ($line -match '^## ') {
+              if ($inside) { break }
+              $inside = $line -match ('^## \[?v?' + [regex]::Escape($version) + '\]?( |$)')
+              continue
+            }
+            if ($inside) { $notes.Add($line) }
+          }
+          $text = ($notes -join "`n").Trim()
+          if (-not $text) { throw "CHANGELOG.md has no notes for $version (rename Unreleased to '## $version - <date>')" }
+          Set-Content -Path notes.md -Value $text -Encoding utf8
+
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.84.0"
@@ -26,8 +50,9 @@ jobs:
         run: cargo build --release -p ditto --locked
 
       # ditto.exe is the whole app (UI, fonts and whisper.cpp are built in and
-      # the C runtime is static), so the release is that one file.
-      - name: Package
+      # the C runtime is static). The portable download is that file; the
+      # installer wraps the same file.
+      - name: Portable
         shell: pwsh
         env:
           TAG: ${{ github.ref_name }}
@@ -37,7 +62,29 @@ jobs:
           foreach ($dll in "VCRUNTIME140.dll", "MSVCP140.dll") {
             if ($text -match [regex]::Escape($dll)) { throw "ditto.exe still needs $dll; is +crt-static set in .cargo/config.toml?" }
           }
-          Copy-Item $exe "ditto-$env:TAG-windows-x64.exe"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $exe "dist/ditto-$env:TAG-windows-x64-portable.exe"
+
+      - name: Installer
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = (Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
+          if (-not $iscc) { throw "ISCC.exe not found after installing Inno Setup" }
+          & $iscc "-DAppVersion=$($env:TAG.TrimStart('v'))" "-DSourceExe=$PWD\target\release\ditto.exe" "-O$PWD\dist" "-Fditto-$env:TAG-windows-x64-setup" installer\ditto.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      # The app reads SHA256SUMS.txt to check its downloads and CHANGELOG.md
+      # for the notes it shows before updating.
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Copy-Item CHANGELOG.md dist/CHANGELOG.md
+          $lines = Get-ChildItem dist -Filter *.exe | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+          Set-Content -Path dist/SHA256SUMS.txt -Value $lines -Encoding ascii
 
       - name: Publish
         shell: pwsh
@@ -45,12 +92,15 @@ jobs:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = @'
-          **Download `ditto-TAG-windows-x64.exe`.**
+          $download = @'
 
-          - Install [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (free) and set Discord's input to **CABLE Output** so others hear your changed voice.
-          - Needs the WebView2 runtime, already part of Windows 11 and current Windows 10.
-          - Your settings, clips and models go in `%LOCALAPPDATA%\Ditto` (Settings > Storage can move them). For a portable copy, put a folder named `data` next to the exe.
+          ### Download
+
+          - **Installer** (`ditto-TAG-windows-x64-setup.exe`): installs Ditto for your account with Start menu and desktop shortcuts.
+          - **Portable** (`ditto-TAG-windows-x64-portable.exe`): the whole app in one file. Run it from anywhere; put a folder named `data` next to it to keep your settings beside it.
+
+          Both update themselves. To be heard in Discord and games, install [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (free) and set your input there to **CABLE Output**. Ditto needs the WebView2 runtime, which comes with Windows 11 and current Windows 10.
           '@
-          $notes = $notes.Replace("TAG", $env:TAG)
-          gh release create $env:TAG "ditto-$env:TAG-windows-x64.exe" --title "Ditto $env:TAG" --notes $notes --generate-notes
+          $body = (Get-Content notes.md -Raw) + "`n" + $download.Replace("TAG", $env:TAG)
+          Set-Content -Path body.md -Value $body -Encoding utf8
+          gh release create $env:TAG (Get-ChildItem dist).FullName --title "Ditto $env:TAG" --notes-file body.md
