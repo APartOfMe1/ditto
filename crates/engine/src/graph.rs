@@ -3,7 +3,8 @@
 //! Microphone -> effect chain -> "voice" bus. Modules add more buses
 //! (soundboard, song player, time-warp playback…), each a [`Node`] that can
 //! also observe the raw and processed voice. Every bus has a gain, a mute
-//! and two routes: MIC (what others hear) and EAR (what you hear).
+//! and three routes: MIC (what others hear), EAR (what you hear) and VOC
+//! (a send that nodes such as the vocoder process along with the voice).
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -36,6 +37,19 @@ pub trait Node: Send {
     }
     /// Called when the engine (re)starts at a sample rate. May allocate.
     fn prepare(&mut self, _sample_rate: f32) {}
+    /// Return true to render after every other bus and get the VOC send
+    /// through [`Node::sidechain`] first.
+    fn wants_sidechain(&self) -> bool {
+        false
+    }
+    /// The sum of this block's buses routed to VOC (after their gain and
+    /// mute). Called right before `render`, only if `wants_sidechain`.
+    fn sidechain(&mut self, _send: &[f32]) {}
+    /// Return true while this node is using the VOC send: buses routed to
+    /// VOC then reach the mic and ears only through it, not on their own.
+    fn takes_send(&self) -> bool {
+        false
+    }
 }
 
 /// Thread-safe controls for one bus, shared with the UI.
@@ -47,6 +61,7 @@ pub struct BusControl {
     mute: AtomicBool,
     to_mic: AtomicBool,
     to_ear: AtomicBool,
+    to_voc: AtomicBool,
     peak: AtomicU32,
 }
 
@@ -56,6 +71,9 @@ pub struct BusState {
     pub mute: bool,
     pub to_mic: bool,
     pub to_ear: bool,
+    /// Vocoded: goes through the vocoder (while it plays) instead of straight out.
+    #[serde(default)]
+    pub to_voc: bool,
 }
 
 impl BusControl {
@@ -67,6 +85,7 @@ impl BusControl {
             mute: AtomicBool::new(false),
             to_mic: AtomicBool::new(true),
             to_ear: AtomicBool::new(false),
+            to_voc: AtomicBool::new(false),
             peak: AtomicU32::new(0),
         });
         c.apply(state);
@@ -77,6 +96,7 @@ impl BusControl {
         self.mute.store(s.mute, Ordering::Relaxed);
         self.to_mic.store(s.to_mic, Ordering::Relaxed);
         self.to_ear.store(s.to_ear, Ordering::Relaxed);
+        self.to_voc.store(s.to_voc, Ordering::Relaxed);
     }
     pub fn state(&self) -> BusState {
         BusState {
@@ -84,6 +104,7 @@ impl BusControl {
             mute: self.mute.load(Ordering::Relaxed),
             to_mic: self.to_mic.load(Ordering::Relaxed),
             to_ear: self.to_ear.load(Ordering::Relaxed),
+            to_voc: self.to_voc.load(Ordering::Relaxed),
         }
     }
     #[inline]
@@ -194,6 +215,8 @@ pub struct Graph {
     buses: Vec<Bus>,
     scratch: Vec<f32>,
     raw: Vec<f32>,
+    /// The VOC send for the current block.
+    send: Vec<f32>,
     cmds: Consumer<GraphCmd>,
     trash: Producer<Trash>,
     sample_rate: f32,
@@ -240,6 +263,7 @@ impl Graph {
             buses,
             scratch: vec![0.0; MAX_BLOCK],
             raw: vec![0.0; MAX_BLOCK],
+            send: vec![0.0; MAX_BLOCK],
             cmds: crx,
             trash: ttx,
             sample_rate: 48_000.0,
@@ -324,12 +348,33 @@ impl Graph {
             b.ctl.peak.store(0, Ordering::Relaxed);
         }
         let mut to_mic_now = false;
-        for b in &mut self.buses {
-            let s = &mut self.scratch[..n];
-            s.fill(0.0);
-            if b.node.render(s) {
-                let (peak, sent) = mix_into(&b.ctl, s, (true, true), None, mic, ear);
-                to_mic_now |= sent && peak > DUCK_THRESHOLD;
+        // Sources first (filling the VOC send), then nodes that use the send.
+        let send = &mut self.send[..n];
+        send.fill(0.0);
+        let taken = self.buses.iter().any(|b| b.node.takes_send());
+        for pass in [false, true] {
+            for b in &mut self.buses {
+                if b.node.wants_sidechain() != pass {
+                    continue;
+                }
+                if pass {
+                    b.node.sidechain(send);
+                }
+                let s = &mut self.scratch[..n];
+                s.fill(0.0);
+                if b.node.render(s) {
+                    let voc = !pass && b.ctl.to_voc.load(Ordering::Relaxed);
+                    if voc && !b.ctl.mute.load(Ordering::Relaxed) {
+                        let g = b.ctl.gain();
+                        for (d, v) in send.iter_mut().zip(s.iter()) {
+                            *d += v * g;
+                        }
+                    }
+                    // While the send is taken, a VOC bus is heard only through it.
+                    let open = !(voc && taken);
+                    let (peak, sent) = mix_into(&b.ctl, s, (open, open), None, mic, ear);
+                    to_mic_now |= sent && peak > DUCK_THRESHOLD;
+                }
             }
         }
         self.duck_active = to_mic_now;
@@ -418,7 +463,7 @@ mod tests {
     }
 
     fn st(gain_db: f32, to_mic: bool, to_ear: bool) -> BusState {
-        BusState { gain_db, mute: false, to_mic, to_ear }
+        BusState { gain_db, mute: false, to_mic, to_ear, to_voc: false }
     }
 
     #[test]
@@ -555,6 +600,45 @@ mod tests {
         g.process(&mut input, &mut mic, &mut ear);
         assert_eq!(mic, [0.0; 4]);
         assert!(h.collect_trash() >= 1);
+    }
+
+    #[test]
+    fn voc_send_reaches_sidechain_nodes_whatever_the_bus_order() {
+        struct Sink(Arc<AtomicU32>, Arc<AtomicBool>);
+        impl Node for Sink {
+            fn wants_sidechain(&self) -> bool {
+                true
+            }
+            fn takes_send(&self) -> bool {
+                self.1.load(Ordering::Relaxed)
+            }
+            fn sidechain(&mut self, send: &[f32]) {
+                self.0.store(send[0].to_bits(), Ordering::Relaxed);
+            }
+        }
+        let voice = BusControl::new("voice", "Voice", &st(0.0, true, false));
+        let got = Arc::new(AtomicU32::new(0));
+        let taking = Arc::new(AtomicBool::new(false));
+        let media = BusControl::new("media", "Media", &BusState { to_voc: true, ..st(-6.0206, true, false) });
+        let mut buses = Vec::with_capacity(4);
+        // The sink comes first in the list but still sees this block's send.
+        buses.push(Bus { ctl: BusControl::new("voc", "Vocoder", &st(0.0, true, true)), node: Box::new(Sink(got.clone(), taking.clone())) });
+        buses.push(Bus { ctl: media.clone(), node: Box::new(Const(0.5)) });
+        buses.push(Bus { ctl: BusControl::new("clips", "Clips", &st(0.0, true, true)), node: Box::new(Const(0.1)) });
+        let (mut g, _h) = Graph::new(Chain::empty(), voice, buses);
+        let (mut mic, mut ear) = ([0.0f32; 4], [0.0f32; 4]);
+        g.process(&mut [0.0f32; 4], &mut mic, &mut ear);
+        assert!((f32::from_bits(got.load(Ordering::Relaxed)) - 0.25).abs() < 1e-3, "only VOC buses, after their gain");
+        assert!((mic[0] - 0.35).abs() < 1e-6, "not taken: media still plays on its own");
+
+        taking.store(true, Ordering::Relaxed);
+        g.process(&mut [0.0f32; 4], &mut mic, &mut ear);
+        assert!((f32::from_bits(got.load(Ordering::Relaxed)) - 0.25).abs() < 1e-3);
+        assert!((mic[0] - 0.1).abs() < 1e-6, "taken: media is heard only through the vocoder");
+
+        media.apply(&BusState { mute: true, to_voc: true, ..st(0.0, false, false) });
+        g.process(&mut [0.0f32; 4], &mut mic, &mut ear);
+        assert_eq!(f32::from_bits(got.load(Ordering::Relaxed)), 0.0, "a muted bus feeds nothing");
     }
 
     #[test]

@@ -226,7 +226,7 @@ function controls(cfg, snap) {
   const slider = (label, key, min, max, step, unit, fmtv = (v) => v) => paramControl({ type: 'float', name: label, min, max, default: cfg[key], unit, step }, cfg[key], (v) => set({ [key]: v }));
   const musicBus = snap.buses.find((b) => b.id === 'vocoder.music');
   const vocBus = snap.buses.find((b) => b.id === 'vocoder');
-  const busLevel = (label, bus) => bus ? paramControl({ type: 'float', name: label, min: -24, max: 12, default: 0, unit: t('common.db') }, bus.gain_db, debounce((v) => api.call('set_bus', { id: bus.id, state: { gain_db: v, mute: bus.mute, to_mic: bus.to_mic, to_ear: bus.to_ear } }), 60)) : null;
+  const busLevel = (label, bus) => bus ? paramControl({ type: 'float', name: label, min: -24, max: 12, default: 0, unit: t('common.db') }, bus.gain_db, debounce((v) => api.call('set_bus', { id: bus.id, state: { ...bus, gain_db: v } }), 60)) : null;
   const row = (label, control) => h('label.row', { style: { justifyContent: 'space-between', minHeight: '36px' } }, h('span', label), control);
   return h('aside.card.voc-controls', { 'data-part': 'vocoder-controls' },
     cfg.mode === 'classic' ? h('div.col', { style: { gap: '8px' } }, h('span.label', t('vocoder.carrier')), segmented([['mix', t('vocoder.full_mix')], ['inst', t('vocoder.quick_instrumental')]], cfg.carrier, async (v) => { await voc('set_settings', { carrier: v }); rerender(); }, t('vocoder.carrier')),

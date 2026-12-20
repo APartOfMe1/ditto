@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn a_missing_device_hands_the_graph_back() {
-        let voice = BusControl::new("voice", "Voice", &BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: false });
+        let voice = BusControl::new("voice", "Voice", &BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: false, to_voc: false });
         let (graph, _h) = Graph::new(Chain::empty(), voice, Vec::new());
         let r = start("No Such Microphone (Ditto test)", &[(SinkRole::Mic, "No Such Cable".into())], graph, Arc::new(EngineStats::default()), false);
         let Err((e, _graph)) = r else { panic!("opened a device that doesn't exist") };

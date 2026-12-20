@@ -441,18 +441,18 @@ impl Host {
 
         let (id, _, gain_db, to_mic, to_ear) = CORE_BUSES[0];
         let name = tr!("voice.bus_voice");
-        let mut voice_state = self.bus_state(id, BusState { gain_db, mute: false, to_mic, to_ear });
+        let mut voice_state = self.bus_state(id, BusState { gain_db, mute: false, to_mic, to_ear, to_voc: false });
         if !self.settings.audio.monitor_enabled {
             voice_state.to_ear = false;
         }
         let voice = BusControl::new(id, &name, &voice_state);
         buses_ctl.push(voice.clone());
 
-        let mute_ctl = BusControl::new("core.mute", "Mute", &BusState { gain_db: -60.0, mute: true, to_mic: false, to_ear: false });
+        let mute_ctl = BusControl::new("core.mute", "Mute", &BusState { gain_db: -60.0, mute: true, to_mic: false, to_ear: false, to_voc: false });
         buses.push(Bus { ctl: mute_ctl, node: Box::new(MuteNode(self.muted.clone())) });
 
         // One preview channel that every module's previews share.
-        let preview_default = self.settings.buses.get("library.preview").cloned().unwrap_or(BusState { gain_db: 0.0, mute: false, to_mic: false, to_ear: true });
+        let preview_default = self.settings.buses.get("library.preview").cloned().unwrap_or(BusState { gain_db: 0.0, mute: false, to_mic: false, to_ear: true, to_voc: false });
         let preview = BusControl::new(PREVIEW_BUS, &tr!("app.bus_previews"), &self.bus_state(PREVIEW_BUS, preview_default));
         buses_ctl.push(preview.clone());
 

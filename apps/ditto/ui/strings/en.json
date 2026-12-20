@@ -174,9 +174,11 @@
     "mic_tip": "Others hear it (sent to the virtual cable)",
     "ear_tip": "You hear it (your headphones)",
     "mute_tip": "Mute this channel",
+    "voc": "VOC",
+    "voc_tip": "Vocode it: while a vocoder song plays, this channel goes through the vocoder instead of straight out",
     "only_you": "Only you",
     "you": "YOU",
-    "mic_you_legend": "MIC = others hear it · YOU = you hear it"
+    "mic_you_legend": "MIC = others hear it · YOU = you hear it · VOC = vocode it"
   },
   "library": {
     "all_clips": "All clips",

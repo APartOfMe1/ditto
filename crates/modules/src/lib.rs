@@ -46,4 +46,14 @@ impl<A: Node, B: Node> Node for Both<A, B> {
         self.0.prepare(sample_rate);
         self.1.prepare(sample_rate);
     }
+    fn wants_sidechain(&self) -> bool {
+        self.0.wants_sidechain() || self.1.wants_sidechain()
+    }
+    fn sidechain(&mut self, send: &[f32]) {
+        self.0.sidechain(send);
+        self.1.sidechain(send);
+    }
+    fn takes_send(&self) -> bool {
+        self.0.takes_send() || self.1.takes_send()
+    }
 }

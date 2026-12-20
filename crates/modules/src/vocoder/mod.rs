@@ -5,6 +5,9 @@
 //! - synth: a saw+sub synth playing the song's melody is the carrier
 //! - follow: your live voice is pitch-corrected to the melody (auto-tune)
 //!
+//! Mixer buses routed to VOC (media, YouTube, library clips…) are vocoded
+//! along with your voice in every mode, while a song plays.
+//!
 //! Melodies come from a MIDI file or are found in the audio by pitch
 //! tracking, so instrumentals (e.g. the Tetris theme) work too.
 //! Songs live in `<data>/songs/<id>/` with a `song.json`.
@@ -49,6 +52,7 @@ pub enum Mode {
 pub enum Carrier {
     /// The full song.
     #[default]
+    #[serde(alias = "live")]
     Mix,
     /// The song with centre-panned vocals cancelled (needs a stereo file).
     Inst,
@@ -267,6 +271,10 @@ pub struct MusicNode {
 }
 
 impl Node for MusicNode {
+    // Renders after the vocoder, which fills its ring in the same block.
+    fn wants_sidechain(&self) -> bool {
+        true
+    }
     fn render(&mut self, out: &mut [f32]) -> bool {
         let n = out.len().min(self.rx.slots());
         if n == 0 {
@@ -305,6 +313,8 @@ pub struct VocoderNode {
     lvl_gain: f32,
     music_buf: Vec<f32>,
     voc_buf: Vec<f32>,
+    /// This block's VOC send: mixer buses vocoded along with your voice.
+    send_buf: Vec<f32>,
 }
 
 impl VocoderNode {
@@ -332,12 +342,53 @@ impl VocoderNode {
             lvl_gain: 1.0,
             music_buf: vec![0.0; ditto_engine::graph::MAX_BLOCK],
             voc_buf: vec![0.0; ditto_engine::graph::MAX_BLOCK],
+            send_buf: vec![0.0; ditto_engine::graph::MAX_BLOCK],
         }
     }
 
     fn playing(&self) -> bool {
         self.p.playing.load(Ordering::Relaxed) && self.song.is_some()
     }
+
+
+    /// The noise gate: opens quickly when you talk, closes slowly when you stop.
+    #[inline]
+    fn gate_in(&mut self, v: f32, gate: bool) -> f32 {
+        let lvl = v.abs();
+        self.gate_env = if lvl > self.gate_env { lvl } else { self.gate_env * 0.9997 };
+        if gate && self.gate_env < 0.003 {
+            0.0
+        } else {
+            v
+        }
+    }
+
+    /// Auto level: matches the vocoder's loudness to your voice while you
+    /// talk, and holds the gain in pauses so silence isn't pumped up.
+    #[inline]
+    fn level(&mut self, v: f32, voc: f32, a_pow: f32, a_gain: f32) -> f32 {
+        self.lvl_voice += (v * v - self.lvl_voice) * a_pow;
+        self.lvl_voc += (voc * voc - self.lvl_voc) * a_pow;
+        if self.lvl_voice > 1e-5 && self.lvl_voc > 1e-9 {
+            let want = (self.lvl_voice / self.lvl_voc).sqrt().clamp(0.25, 16.0);
+            self.lvl_gain += (want - self.lvl_gain) * a_gain;
+        }
+        voc * self.lvl_gain
+    }
+
+    fn clear_meters(&self) {
+        for a in &self.p.bands_env {
+            a.store(0, Ordering::Relaxed);
+        }
+    }
+
+    fn publish_bands(&self) {
+        let env = self.bank.envelopes();
+        for (a, e) in self.p.bands_env.iter().zip(env) {
+            a.store(e.to_bits(), Ordering::Relaxed);
+        }
+    }
+
 
     /// Updates synth notes for song time `t` (seconds).
     fn update_notes(&mut self, t: f64) {
@@ -401,11 +452,23 @@ impl Node for VocoderNode {
         !(self.playing() && self.p.replace.load(Ordering::Relaxed))
     }
 
+    /// VOC buses are heard only through the vocoder while a song plays.
+    fn takes_send(&self) -> bool {
+        self.playing()
+    }
+
+    fn wants_sidechain(&self) -> bool {
+        true
+    }
+
+    fn sidechain(&mut self, send: &[f32]) {
+        let n = send.len().min(self.send_buf.len());
+        self.send_buf[..n].copy_from_slice(&send[..n]);
+    }
+
     fn render(&mut self, out: &mut [f32]) -> bool {
         if !self.playing() {
-            for a in &self.p.bands_env {
-                a.store(0, Ordering::Relaxed);
-            }
+            self.clear_meters();
             return false;
         }
         let seek = self.p.seek.swap(NONE, Ordering::Relaxed);
@@ -443,6 +506,8 @@ impl Node for VocoderNode {
         let mut ended = false;
         for i in 0..n {
             let v = self.voice[i];
+            // What gets vocoded: your voice plus any buses routed to VOC.
+            let m = v + self.send_buf[i];
             let k = self.pos as usize;
             let fr = (self.pos - k as f64) as f32;
             let sample = |buf: &[f32]| -> f32 {
@@ -453,11 +518,7 @@ impl Node for VocoderNode {
                 }
             };
             let song_s = sample(&song.mix);
-            // Gate: open quickly when you talk, close slowly when you stop.
-            let lvl = v.abs();
-            self.gate_env = if lvl > self.gate_env { lvl } else { self.gate_env * 0.9997 };
-            let gated = gate && self.gate_env < 0.003;
-            let vin = if gated { 0.0 } else { v };
+            let vin = self.gate_in(m, gate);
             let voc = match mode {
                 0 => self.bank.run(vin, sample(src)),
                 1 => {
@@ -474,19 +535,7 @@ impl Node for VocoderNode {
                 1 => self.backing.sample(),
                 _ => 0.0,
             };
-            let voc = if auto_level {
-                // Match the vocoder's loudness to your voice while you talk;
-                // hold the gain in pauses so silence isn't pumped up.
-                self.lvl_voice += (v * v - self.lvl_voice) * a_pow;
-                self.lvl_voc += (voc * voc - self.lvl_voc) * a_pow;
-                if self.lvl_voice > 1e-5 && self.lvl_voc > 1e-9 {
-                    let want = (self.lvl_voice / self.lvl_voc).sqrt().clamp(0.25, 16.0);
-                    self.lvl_gain += (want - self.lvl_gain) * a_gain;
-                }
-                voc * self.lvl_gain
-            } else {
-                voc
-            };
+            let voc = if auto_level { self.level(m, voc, a_pow, a_gain) } else { voc };
             self.voc_buf[i] = soft_clip(voc * wet + v * dry);
             self.music_buf[i] = back * music;
             self.pos += ratio * speed;
@@ -518,10 +567,7 @@ impl Node for VocoderNode {
             self.mel_i = 0;
         }
         self.p.pos.store(self.pos.to_bits(), Ordering::Relaxed);
-        let env = self.bank.envelopes();
-        for (a, e) in self.p.bands_env.iter().zip(env) {
-            a.store(e.to_bits(), Ordering::Relaxed);
-        }
+        self.publish_bands();
         setf(&self.p.pitch, self.corrector.detected_hz);
         true
     }
@@ -818,8 +864,8 @@ impl Module for Vocoder {
             let _ = self.load(&id);
         }
         vec![
-            (BusInfo { id: "vocoder".into(), name: tr!("vocoder.bus_vocoder"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: true } }, Box::new(node)),
-            (BusInfo { id: "vocoder.music".into(), name: tr!("vocoder.bus_song"), default: BusState { gain_db: -3.0, mute: false, to_mic: true, to_ear: true } }, Box::new(MusicNode { rx: mrx })),
+            (BusInfo { id: "vocoder".into(), name: tr!("vocoder.bus_vocoder"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: true, to_voc: false } }, Box::new(node)),
+            (BusInfo { id: "vocoder.music".into(), name: tr!("vocoder.bus_song"), default: BusState { gain_db: -3.0, mute: false, to_mic: true, to_ear: true, to_voc: false } }, Box::new(MusicNode { rx: mrx })),
         ]
     }
 
@@ -1104,6 +1150,38 @@ mod tests {
         assert_eq!(f(&p.target), 57.0);
         let pos = p.position();
         assert!((pos - 24_000.0).abs() < 10.0, "pos {pos}");
+    }
+
+    #[test]
+    fn voc_buses_are_vocoded_in_every_mode_while_a_song_plays() {
+        for mode in [Mode::Classic, Mode::Synth, Mode::Follow] {
+            let p = Params::new();
+            p.apply(&VocSettings { mode, backing: MusicSource::None, gate: false, ..Default::default() });
+            let (mut tx, rx) = RingBuffer::new(4);
+            let (ttx, _trx) = RingBuffer::new(4);
+            let (mtx, _mrx) = RingBuffer::new(1 << 16);
+            let mut node = VocoderNode::new(p.clone(), rx, ttx, mtx);
+            node.prepare(48_000.0);
+            let melody = vec![Note { start: 0.0, end: 4.0, key: 57, vel: 100 }];
+            let mix: Vec<f32> = (0..192_000).map(|i| 0.3 * (i as f32 * 220.0 * std::f32::consts::TAU / 48_000.0).sin()).collect();
+            let _ = tx.push(Cmd::Load(Arc::new(SongData { mix, inst: None, melody, backing: Vec::new(), len: 192_000, rate: 48_000 })));
+            let silence = vec![0.0f32; 480];
+            let clip: Vec<f32> = (0..480).map(|i| 0.3 * (i as f32 * 150.0 * std::f32::consts::TAU / 48_000.0).sin()).collect();
+            node.observe(&silence, &silence);
+            assert!(!node.takes_send(), "{mode:?}: nothing is taken before a song plays");
+            p.playing.store(true, Ordering::Relaxed);
+            assert!(node.takes_send(), "{mode:?}: VOC buses go through the vocoder while it plays");
+            // You're silent; only a VOC bus (a clip) is coming in.
+            let mut peak = 0.0f32;
+            for _ in 0..50 {
+                node.observe(&silence, &silence);
+                node.sidechain(&clip);
+                let mut out = vec![0.0; 480];
+                assert!(node.render(&mut out));
+                peak = peak.max(out.iter().fold(0.0, |m, s| m.max(s.abs())));
+            }
+            assert!(peak > 0.02, "{mode:?}: the clip is vocoded, output {peak}");
+        }
     }
 
     #[test]

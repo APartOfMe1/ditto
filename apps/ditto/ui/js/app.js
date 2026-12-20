@@ -102,7 +102,7 @@ function routeNotice(busId, what, want = ['mic', 'ear']) {
     clear(box);
     const b = snap?.buses.find((x) => x.id === busId);
     if (!b) return;
-    const fix = (label, patch) => h('button.btn.sm', { type: 'button', onClick: async () => { await api.call('set_bus', { id: busId, state: { gain_db: b.gain_db, mute: b.mute, to_mic: b.to_mic, to_ear: b.to_ear, ...patch } }); } }, label);
+    const fix = (label, patch) => h('button.btn.sm', { type: 'button', onClick: async () => { await api.call('set_bus', { id: busId, state: { gain_db: b.gain_db, mute: b.mute, to_mic: b.to_mic, to_ear: b.to_ear, to_voc: !!b.to_voc, ...patch } }); } }, label);
     let msg = null;
     let actions = [];
     if (b.mute) {

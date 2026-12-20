@@ -1491,11 +1491,11 @@ impl Module for Library {
         self.rec = None;
         vec![
             (
-                BusInfo { id: "library".into(), name: tr!("library.bus_library"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: true } },
+                BusInfo { id: "library".into(), name: tr!("library.bus_library"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: true, to_voc: false } },
                 Box::new(Both(pnode, tnode)),
             ),
             (
-                BusInfo { id: PREVIEW_BUS.into(), name: String::new(), default: BusState { gain_db: 0.0, mute: false, to_mic: false, to_ear: true } },
+                BusInfo { id: PREVIEW_BUS.into(), name: String::new(), default: BusState { gain_db: 0.0, mute: false, to_mic: false, to_ear: true, to_voc: false } },
                 Box::new(vnode),
             ),
         ]

@@ -316,8 +316,8 @@ impl Module for TimeWarp {
         self.tap = Some(tap);
         self.ctl = Some(ctl);
         self.phase = Phase::Idle;
-        vec![(BusInfo { id: "timewarp".into(), name: tr!("timewarp.bus_timewarp"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: false } }, Box::new(Both(pnode, tnode))),
-            (BusInfo { id: PREVIEW_BUS.into(), name: String::new(), default: BusState { gain_db: 0.0, mute: false, to_mic: false, to_ear: true } }, Box::new(vnode)),
+        vec![(BusInfo { id: "timewarp".into(), name: tr!("timewarp.bus_timewarp"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: false, to_voc: false } }, Box::new(Both(pnode, tnode))),
+            (BusInfo { id: PREVIEW_BUS.into(), name: String::new(), default: BusState { gain_db: 0.0, mute: false, to_mic: false, to_ear: true, to_voc: false } }, Box::new(vnode)),
         ]
     }
 

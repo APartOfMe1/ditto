@@ -1113,8 +1113,8 @@ impl Module for Media {
         let yt = StreamNode { reader: StreamReader::new(yrx), flush: self.yt_flush.clone() };
         vec![
             // Off your ears by default: a captured program already plays on your speakers.
-            (BusInfo { id: ID.into(), name: tr!("media.bus_media"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: false } }, Box::new(app)),
-            (BusInfo { id: YT_BUS.into(), name: tr!("media.bus_youtube"), default: BusState { gain_db: -6.0, mute: false, to_mic: true, to_ear: true } }, Box::new(yt)),
+            (BusInfo { id: ID.into(), name: tr!("media.bus_media"), default: BusState { gain_db: 0.0, mute: false, to_mic: true, to_ear: false, to_voc: false } }, Box::new(app)),
+            (BusInfo { id: YT_BUS.into(), name: tr!("media.bus_youtube"), default: BusState { gain_db: -6.0, mute: false, to_mic: true, to_ear: true, to_voc: false } }, Box::new(yt)),
         ]
     }
 
