@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-21
+
 ### New
 
 - Vocode media and clips: turn on **Vocode** for Media, YouTube, Library or Time-Warp in the mixer. While a vocoder song plays, that channel goes through the vocoder along with your voice, in every vocoder mode.
