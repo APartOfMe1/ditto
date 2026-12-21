@@ -7,11 +7,14 @@ import { ditto, rerender, applyTheme, shortName } from '../app.js';
 import { openChangelog, installUpdate, showUpdateNotes, statusText } from '../update.js';
 
 const api = ditto.api;
-const ui = { section: 'audio', capturing: null };
+const ui = { section: 'audio', capturing: null, goTo: null, find: '', presetsOpen: false };
 
-/** Opens Settings at a section (the tour and other pages use this). */
-ditto.openSettings = (section) => {
+/** Opens Settings at a section, scrolled to one hotkey if `action` is given. */
+ditto.openSettings = (section, action = null) => {
   ui.section = section;
+  ui.goTo = action;
+  if (action) ui.find = '';
+  if (action?.startsWith('preset.')) ui.presetsOpen = true;
   if (ditto.currentPage === 'settings') rerender();
   else ditto.navigate('settings');
 };
@@ -75,25 +78,41 @@ function stat(label, value) {
   return h('div.col', { style: { gap: '2px' } }, h('span.muted', { style: { fontSize: '12px' } }, label), h('span.mono', { style: { fontSize: '16px' } }, value));
 }
 
+function hotkeyRow(a) {
+  const chord = ditto.hotkeyFor(a.id);
+  const capturing = ui.capturing === a.id;
+  return h('div.hotkey-row', { 'data-action': a.id },
+    h('span.grow', a.name, a.hold ? h('span.chip', { style: { marginLeft: '8px' } }, t('settings.hold_chip')) : null),
+    capturing ? h('span.keycap', { style: { borderColor: 'var(--accent)', color: 'var(--accent)' } }, t('common.press_keys')) : chord ? h('span.keycap', chord) : h('span.muted', { style: { fontSize: '12px' } }, t('common.no_key')),
+    h('button.btn.sm', { type: 'button', onClick: () => startCapture(a.id) }, capturing ? t('common.cancel') : chord ? t('common.change') : t('common.set')),
+    chord ? h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('settings.clear_hotkey_for_name', { name: a.name }), onClick: async () => { await api.call('bind', { action: a.id, chord: null }); await ditto.refresh(); rerender(); } }, svg(icons.x, 14)) : null);
+}
+
 function hotkeySection(box, snap) {
   const groups = {};
   for (const a of snap.actions) (groups[a.module] ??= []).push(a);
-  const card = h('div.card.col', { style: { gap: '14px' } },
-    h('h2', t('settings.hotkeys')),
-    h('p.muted', { style: { margin: 0 } }, t('settings.hotkeys_work_everywhere_even_inside')));
-  for (const [mod, list] of Object.entries(groups)) {
-    card.append(h('span.label', { style: { marginTop: '6px' } }, mod));
-    for (const a of list) {
-      const chord = ditto.hotkeyFor(a.id);
-      const capturing = ui.capturing === a.id;
-      card.append(h('div.hotkey-row', { 'data-action': a.id },
-        h('span.grow', a.name, a.hold ? h('span.chip', { style: { marginLeft: '8px' } }, t('settings.hold_chip')) : null),
-        capturing ? h('span.keycap', { style: { borderColor: 'var(--accent)', color: 'var(--accent)' } }, t('common.press_keys')) : chord ? h('span.keycap', chord) : h('span.muted', { style: { fontSize: '12px' } }, t('common.no_key')),
-        h('button.btn.sm', { type: 'button', onClick: () => startCapture(a.id) }, capturing ? t('common.cancel') : chord ? t('common.change') : t('common.set')),
-        chord ? h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('settings.clear_hotkey_for_name', { name: a.name }), onClick: async () => { await api.call('bind', { action: a.id, chord: null }); await ditto.refresh(); rerender(); } }, svg(icons.x, 14)) : null));
+  const results = h('div.col', { style: { gap: '14px' } });
+  const fill = () => {
+    clear(results);
+    const q = ui.find.trim().toLowerCase();
+    for (const [mod, all] of Object.entries(groups)) {
+      const list = q ? all.filter((a) => `${a.name} ${mod} ${ditto.hotkeyFor(a.id) ?? ''}`.toLowerCase().includes(q)) : all;
+      if (!list.length) continue;
+      // There's a row for every preset, so they stay folded until you want them.
+      const presets = q ? [] : list.filter((a) => a.id.startsWith('preset.'));
+      results.append(h('span.label', { style: { marginTop: '6px' } }, mod), ...list.filter((a) => !presets.includes(a)).map(hotkeyRow));
+      if (presets.length) results.append(h('details.more', { open: ui.presetsOpen, onToggle: (e) => { ui.presetsOpen = e.currentTarget.open; } },
+        h('summary', svg(icons.right, 14), h('span.label', t('voice.presets')), h('span.muted', t('settings.set_of_count_have_hotkey', { set: presets.filter((a) => ditto.hotkeyFor(a.id)).length, count: presets.length }))),
+        h('div.col', { style: { gap: '14px' } }, presets.map(hotkeyRow))));
     }
-  }
-  box.append(card);
+    if (!results.children.length) results.append(h('p.muted', { style: { margin: 0 } }, t('settings.no_hotkeys_match')));
+  };
+  fill();
+  box.append(h('div.card.col', { style: { gap: '14px' } },
+    h('h2', t('settings.hotkeys')),
+    h('p.muted', { style: { margin: 0 } }, t('settings.hotkeys_work_everywhere_even_inside')),
+    h('label.search', svg(icons.search, 16), h('input', { type: 'search', placeholder: t('settings.find_hotkey'), value: ui.find, 'aria-label': t('settings.find_hotkey'), onInput: (e) => { ui.find = e.target.value; fill(); } })),
+    results));
 }
 
 async function startCapture(action) {
@@ -290,5 +309,7 @@ ditto.registerPage({
     const builtin = { audio: audioSection, hotkeys: hotkeySection, storage: storageSection, appearance: appearanceSection, app: appSection }[ui.section];
     if (builtin) await builtin(content, snap);
     else await ditto.settingsSections.find((s) => s.id === ui.section)?.render(content, snap);
+    if (ui.goTo) content.querySelector(`[data-action="${CSS.escape(ui.goTo)}"]`)?.scrollIntoView({ block: 'center' });
+    ui.goTo = null;
   },
 });

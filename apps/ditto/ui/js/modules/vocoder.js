@@ -1,7 +1,7 @@
 // Vocoder page: song deck, melody lane, band meters and vocoder controls.
 
 import { h, clear, svg, icons, debounce } from '../dom.js';
-import { switchEl, segmented, confirmBox, prompt, paramControl } from '../controls.js';
+import { switchEl, segmented, confirmBox, prompt, paramControl, contextMenu } from '../controls.js';
 import { t } from '../i18n.js';
 import { ditto, rerender } from '../app.js';
 
@@ -34,39 +34,40 @@ function badges(s) {
 
 function songList(songs) {
   return h('aside.voc-songs',
-    h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('vocoder.songs')), h('button.btn.sm', { type: 'button', onClick: () => voc('import') }, svg(icons.plus, 12), ` ${t('vocoder.import_audio_midi')}`)),
+    h('div.row', { style: { justifyContent: 'space-between' } }, h('h2.title', t('vocoder.songs')), h('button.btn.sm', { type: 'button', onClick: () => voc('import') }, svg(icons.plus, 12), ` ${t('vocoder.import_audio_midi')}`)),
     songs.length
-      ? songs.map((s) => h('div.voc-song', { class: s.loaded ? 'on' : '', 'aria-busy': s.loading ? 'true' : null, onContextmenu: (e) => { e.preventDefault(); songMenu(s); } },
+      ? songs.map((s) => h('div.voc-song', { class: s.loaded ? 'on' : '', 'aria-busy': s.loading ? 'true' : null, onContextmenu: (e) => songMenu(e, s) },
           h('button.voc-song-main', { type: 'button', onClick: async () => { await voc('select', { id: s.id }); } },
             h('span.voc-song-title', s.title, s.loading ? h('span.muted', ` ${t('vocoder.loading')}`) : null),
             h('span.row.wrap', { style: { gap: '4px' } }, h('span.mono.muted', { style: { fontSize: '11px', marginRight: '4px' } }, fmt(s.secs).replace(/\.\d$/, '')), badges(s).map((badge) => h('span.badge', badge)))),
-          h('button.icon-btn.more', { type: 'button', 'aria-label': t('vocoder.more_for_title', { title: s.title }), onClick: () => songMenu(s) }, '⋯')))
+          h('button.icon-btn.more', { type: 'button', 'aria-label': t('vocoder.more_for_title', { title: s.title }), onClick: (e) => songMenu(e, s) }, '⋯')))
       : h('div.empty', t('vocoder.import_song_mp3_wav_ogg')),
     h('p.muted', { style: { fontSize: '12px', margin: '8px 0 0' } }, t('vocoder.no_vocals_melody_comes_from')));
 }
 
-async function songMenu(s) {
+async function songMenu(e, s) {
+  e.preventDefault();
+  const r = e.currentTarget.getBoundingClientRect();
+  const at = e.type === 'click' ? { clientX: r.left, clientY: r.bottom + 4 } : { clientX: e.clientX, clientY: e.clientY };
   let tracks = [];
   if (s.has_midi) {
     try {
-      tracks = await voc('tracks', { id: s.id });
+      tracks = (await voc('tracks', { id: s.id })).filter((trk) => !trk.drums);
     } catch { /* ignore */ }
   }
-  const dlg = h('dialog', { style: { maxWidth: '440px' } },
-    h('h2', s.title),
-    h('div.col', { style: { gap: '10px' } },
-      tracks.length
-        ? h('label.col', { style: { gap: '6px' } }, h('span.muted', { style: { fontSize: '12px' } }, t('vocoder.melody_track_from_midi_file')),
-            h('select.input', { 'aria-label': t('vocoder.melody_track'), onChange: async (e) => { await voc('set_track', { id: s.id, track: Number(e.target.value) }); ditto.toast(t('vocoder.melody_track_changed')); } },
-              tracks.filter((trk) => !trk.drums).map((trk) => h('option', { value: trk.index, selected: trk.index === s.midi_track }, t('vocoder.name_notes_notes', { name: trk.name, notes: trk.notes })))))
-        : null,
-      s.has_audio ? h('button.btn', { type: 'button', onClick: async () => { dlg.close(); await voc('extract_melody', { id: s.id }); ditto.toast(t('vocoder.listening_for_melody')); } }, s.melody_source === 'audio' ? t('vocoder.find_melody_again') : t('vocoder.find_melody_in_audio')) : null,
-      h('button.btn', { type: 'button', onClick: async () => { dlg.close(); const title = await prompt(t('vocoder.rename_song'), s.title); if (title) await voc('rename', { id: s.id, title: title }); } }, t('common.rename')),
-      h('button.btn.danger', { type: 'button', onClick: async () => { dlg.close(); if (await confirmBox(t('vocoder.delete_title_confirm', { title: s.title }), t('vocoder.its_files_are_removed_from'))) await voc('delete', { id: s.id }); } }, t('common.delete'))),
-    h('div.row', { style: { justifyContent: 'flex-end', marginTop: '12px' } }, h('button.btn', { type: 'button', onClick: () => dlg.close() }, t('common.close'))));
-  dlg.addEventListener('close', () => dlg.remove());
-  document.body.append(dlg);
-  dlg.showModal();
+  contextMenu(at, [
+    tracks.length ? { header: t('vocoder.melody_track_from_midi_file') } : undefined,
+    ...tracks.map((trk) => ({
+      label: t('vocoder.name_notes_notes', { name: trk.name, notes: trk.notes }),
+      checked: trk.index === s.midi_track,
+      onClick: async () => { await voc('set_track', { id: s.id, track: trk.index }); ditto.toast(t('vocoder.melody_track_changed')); },
+    })),
+    tracks.length ? null : undefined,
+    s.has_audio ? { label: s.melody_source === 'audio' ? t('vocoder.find_melody_again') : t('vocoder.find_melody_in_audio'), onClick: async () => { await voc('extract_melody', { id: s.id }); ditto.toast(t('vocoder.listening_for_melody')); } } : undefined,
+    { label: t('common.rename'), onClick: async () => { const title = await prompt(t('vocoder.rename_song'), s.title); if (title) await voc('rename', { id: s.id, title }); } },
+    null,
+    { label: t('common.delete'), danger: true, onClick: async () => { if (await confirmBox(t('vocoder.delete_title_confirm', { title: s.title }), t('vocoder.its_files_are_removed_from'))) await voc('delete', { id: s.id }); } },
+  ]);
 }
 
 // ---------------------------------------------------------------- deck
@@ -189,7 +190,7 @@ function deck(cfg, song) {
   } }, els.loopRange, els.fill);
   return h('section.card.voc-deck', { 'data-part': 'vocoder-deck' },
     h('span.label', { style: { color: 'var(--accent)' } }, MODE_TAG[cfg.mode]),
-    h('h2.display', { style: { margin: '2px 0 10px', fontSize: '34px' } }, song?.title ?? t('vocoder.no_song_picked')),
+    h('h2.display', { style: { margin: '2px 0 10px', fontSize: 'var(--title-l)' } }, song?.title ?? t('vocoder.no_song_picked')),
     h('div.row', { style: { gap: '14px' } },
       els.play,
       h('button.btn.icon-btn', { type: 'button', 'aria-label': t('vocoder.restart'), title: t('vocoder.restart'), onClick: () => api.call('run_action', { action: 'vocoder.restart' }) }, svg(icons.left, 16)),
@@ -225,37 +226,37 @@ function controls(cfg, snap) {
   };
   const slider = (label, key, min, max, step, unit, fmtv = (v) => v) => paramControl({ type: 'float', name: label, min, max, default: cfg[key], unit, step }, cfg[key], (v) => set({ [key]: v }));
   const musicBus = snap.buses.find((b) => b.id === 'vocoder.music');
-  const vocBus = snap.buses.find((b) => b.id === 'vocoder');
-  const busLevel = (label, bus) => bus ? paramControl({ type: 'float', name: label, min: -24, max: 12, default: 0, unit: t('common.db') }, bus.gain_db, debounce((v) => api.call('set_bus', { id: bus.id, state: { ...bus, gain_db: v } }), 60)) : null;
   const row = (label, control) => h('label.row', { style: { justifyContent: 'space-between', minHeight: '36px' } }, h('span', label), control);
   return h('aside.card.voc-controls', { 'data-part': 'vocoder-controls' },
     cfg.mode === 'classic' ? h('div.col', { style: { gap: '8px' } }, h('span.label', t('vocoder.carrier')), segmented([['mix', t('vocoder.full_mix')], ['inst', t('vocoder.quick_instrumental')]], cfg.carrier, async (v) => { await voc('set_settings', { carrier: v }); rerender(); }, t('vocoder.carrier')),
       h('span.muted', { style: { fontSize: '12px' } }, cfg.carrier === 'inst' ? t('vocoder.cancels_centre_panned_vocals_stereo') : t('vocoder.whole_song_shapes_your_voice'))) : null,
     h('div.col', { style: { gap: '8px' } }, h('span.label', t('vocoder.backing_track')), segmented([['song', t('vocoder.song_audio')], ['midi', t('vocoder.midi_synth')], ['none', t('vocoder.none')]], cfg.backing, (v) => set({ backing: v }), t('vocoder.backing_track'))),
-    h('div.param-grid', { style: { gridTemplateColumns: '1fr 1fr' } },
-      cfg.mode !== 'follow' ? paramControl({ type: 'int', name: t('vocoder.bands'), min: 8, max: 64, default: 24, unit: '' }, cfg.bands, (v) => set({ bands: Math.round(v) })) : null,
-      cfg.mode !== 'follow' ? slider(t('vocoder.formant'), 'formant', -6, 6, 0.5, 'bands') : null,
-      cfg.mode !== 'follow' ? slider(t('vocoder.attack'), 'attack_ms', 1, 40, 1, 'ms') : null,
-      cfg.mode !== 'follow' ? slider(t('common.release'), 'release_ms', 10, 300, 5, 'ms') : null,
+    h('div.param-grid.voc-levels',
       cfg.mode === 'follow' ? slider(t('vocoder.correction'), 'strength', 0, 1, 0.05, '%') : null,
-      cfg.mode !== 'follow' ? slider(t('vocoder.consonants'), 'sibilance', 0, 1, 0.05, '%') : null,
       slider(t('vocoder.vocoder_level'), 'wet', 0, 1.5, 0.05, '%'),
       slider(t('vocoder.my_normal_voice'), 'dry', 0, 1, 0.05, '%'),
-      slider(t('vocoder.music_level'), 'music', 0, 1.5, 0.05, '%'),
-      busLevel(t('vocoder.vocoder_output'), vocBus),
-      busLevel(t('vocoder.song_output'), musicBus)),
+      slider(t('vocoder.music_level'), 'music', 0, 1.5, 0.05, '%')),
     h('div.col', { style: { gap: '2px' } },
       row(t('vocoder.others_hear_song_too'), switchEl(musicBus?.to_mic ?? true, async (on) => { if (musicBus) await api.call('set_bus', { id: 'vocoder.music', state: { ...musicBus, to_mic: on } }); ditto.refresh(); }, t('vocoder.others_hear_song'))),
-      row(t('vocoder.replace_my_normal_voice_while'), switchEl(cfg.replace_voice, (on) => set({ replace_voice: on }), t('vocoder.replace_voice'))),
-      row(t('vocoder.ignore_quiet_room_noise'), switchEl(cfg.gate, (on) => set({ gate: on }), t('vocoder.noise_gate'))),
-      row(t('vocoder.keep_it_as_loud_as'), switchEl(cfg.auto_level, (on) => set({ auto_level: on }), t('vocoder.auto_level')))),
+      row(t('vocoder.replace_my_normal_voice_while'), switchEl(cfg.replace_voice, (on) => set({ replace_voice: on }), t('vocoder.replace_voice')))),
+    h('details.more', { open: ui.fine, onToggle: (e) => { ui.fine = e.currentTarget.open; } },
+      h('summary', svg(icons.right, 14), h('span.label', t('vocoder.fine_tune')), h('span.muted', t('vocoder.fine_tune_about'))),
+      cfg.mode !== 'follow' ? h('div.param-grid',
+        paramControl({ type: 'int', name: t('vocoder.bands'), min: 8, max: 64, default: 24, unit: '' }, cfg.bands, (v) => set({ bands: Math.round(v) })),
+        slider(t('vocoder.formant'), 'formant', -6, 6, 0.5, 'bands'),
+        slider(t('vocoder.attack'), 'attack_ms', 1, 40, 1, 'ms'),
+        slider(t('common.release'), 'release_ms', 10, 300, 5, 'ms'),
+        slider(t('vocoder.consonants'), 'sibilance', 0, 1, 0.05, '%')) : null,
+      h('div.col', { style: { gap: '2px', marginTop: cfg.mode !== 'follow' ? '14px' : 0 } },
+        row(t('vocoder.ignore_quiet_room_noise'), switchEl(cfg.gate, (on) => set({ gate: on }), t('vocoder.noise_gate'))),
+        row(t('vocoder.keep_it_as_loud_as'), switchEl(cfg.auto_level, (on) => set({ auto_level: on }), t('vocoder.auto_level'))))),
     h('div.row.wrap', { style: { gap: '6px' } },
       ['vocoder.toggle', 'vocoder.hold', 'vocoder.next'].map((a) => {
         const k = ditto.hotkeyFor(a);
         const names = { 'vocoder.toggle': t('vocoder.play_pause'), 'vocoder.hold': t('vocoder.hold_to_sing'), 'vocoder.next': t('vocoder.next_song') };
         return h('span.chip', names[a], k ? h('span.keycap', { style: { marginLeft: '6px' } }, k) : null);
       }),
-      h('button.btn.sm', { type: 'button', onClick: () => { ditto.navigate('settings'); } }, t('vocoder.set_hotkeys'))),
+      h('button.btn.sm', { type: 'button', onClick: () => ditto.openSettings('hotkeys', 'vocoder.toggle') }, t('vocoder.set_hotkeys'))),
   );
 }
 

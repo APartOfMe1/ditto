@@ -15,7 +15,10 @@ export function h(sel, props, ...children) {
   for (const [k, v] of Object.entries(props)) {
     if (v == null || v === false || k === 'svg') continue;
     if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') {
+      // Custom properties (--fill) only take effect through setProperty.
+      for (const [name, value] of Object.entries(v)) name.startsWith('--') ? el.style.setProperty(name, value) : (el.style[name] = value);
+    }
     else if (k === 'class') el.setAttribute('class', [el.getAttribute('class'), v].filter(Boolean).join(' '));
     else if (k === 'html') el.innerHTML = v; // only for trusted, static SVG icons
     else if (k === 'value' && el.tagName === 'TEXTAREA') el.value = v; // a textarea's text isn't an attribute

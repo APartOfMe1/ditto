@@ -106,8 +106,9 @@ export function ledMeter(n = 14) {
  * or null for a divider. Closes on Escape, scroll or a click elsewhere.
  */
 export function contextMenu(e, items) {
-  e.preventDefault();
-  e.stopPropagation();
+  // `e` can also be a plain { clientX, clientY }, for menus that load something first.
+  e.preventDefault?.();
+  e.stopPropagation?.();
   // Opened by a click on a button (not a right-click): drop down under it.
   if (e.type === 'click' && e.currentTarget?.getBoundingClientRect) {
     const r = e.currentTarget.getBoundingClientRect();
@@ -128,8 +129,9 @@ export function contextMenu(e, items) {
     window.removeEventListener('pointerdown', outside, true);
     window.removeEventListener('keydown', esc, true);
     window.removeEventListener('blur', close);
-    document.removeEventListener('scroll', close, true);
+    document.removeEventListener('scroll', scrolled, true);
   };
+  const scrolled = (ev) => { if (!menu.contains(ev.target)) close(); };
   const outside = (ev) => { if (!menu.contains(ev.target)) close(); };
   const esc = (ev) => { if (ev.key === 'Escape') close(); };
   document.body.append(menu);
@@ -139,7 +141,7 @@ export function contextMenu(e, items) {
   window.addEventListener('pointerdown', outside, true);
   window.addEventListener('keydown', esc, true);
   window.addEventListener('blur', close);
-  document.addEventListener('scroll', close, true);
+  document.addEventListener('scroll', scrolled, true);
   menu.querySelector('button')?.focus();
 }
 

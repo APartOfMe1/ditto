@@ -16,9 +16,12 @@ function presetHeader(snap) {
     { style: { alignItems: 'flex-end', gap: '16px' } },
     h('div.col', { style: { gap: '4px' } },
       h('span.label', t('voice.active_preset')),
-      h('h2.display', { style: { margin: 0, fontSize: '46px', lineHeight: 1 } }, snap.bypass ? t('voice.clean_voice') : preset?.name ?? '—', snap.dirty ? h('span', { style: { color: 'var(--warn)', fontSize: '28px' }, title: t('voice.unsaved_changes') }, ' •') : null)),
+      h('h2.display', { style: { margin: 0, fontSize: 'var(--title-xl)', lineHeight: 1 } }, snap.bypass ? t('voice.clean_voice') : preset?.name ?? '—', snap.dirty ? h('span', { style: { color: 'var(--warn)', fontSize: 'var(--title-m)' }, title: t('voice.unsaved_changes') }, ' •') : null)),
     h('span.mono.muted', { style: { fontSize: '12px', paddingBottom: '6px' } }, snap.bypass ? t('voice.effects_skipped_waiting', { preset: preset?.name ?? '' }) : t('voice.count_effects_total_latency_ms', { count: snap.chain.length, total_latency: totalLatency.toFixed(1) })),
     h('div.row', { style: { marginLeft: 'auto' }, 'data-part': 'preset-actions' },
+      // Shown when the window is too narrow for the preset list beside the effects.
+      h('select.input.preset-pick', { 'aria-label': t('voice.presets'), onChange: (e) => choosePreset(e.target.value) },
+        snap.presets.map((p) => h('option', { value: p.id, selected: p.id === snap.active_preset }, p.name))),
       snap.dirty ? h('button.btn.primary', { type: 'button', onClick: () => savePreset(null) }, t('voice.save')) : null,
       h('button.btn', { type: 'button', onClick: async () => {
         const name = await prompt(t('voice.save_preset_as'), preset ? t('voice.name_copy', { name: preset.name }) : t('voice.my_preset'));
@@ -57,7 +60,7 @@ function tile(slot, i) {
       h('span.led', { class: slot.enabled ? 'on' : '' })),
     h('span.fx-name', slot.name),
     h('span.row', { style: { marginTop: 'auto', gap: '6px' } },
-      primaries.map((p) => h('span.col', { style: { alignItems: 'center', gap: '2px' } }, knob(toUnit(p, p.value)), h('span.mono.muted', { style: { fontSize: '10px' } }, p.name.slice(0, 4).toUpperCase())))),
+      primaries.map((p) => h('span.fx-knob', { title: p.name }, knob(toUnit(p, p.value)), h('span.muted', p.name)))),
   );
   // Drag a tile onto another to move it there.
   dragSource(el, () => ({ label: slot.name, fxUid: slot.uid }));
@@ -123,8 +126,8 @@ function detailPanel(snap) {
     'div.card.detail', { 'data-part': 'fx-detail' },
     h('div.col', { style: { flex: '1 1 220px', gap: '6px' } },
       h('span.label', slot.category),
-      h('h3.display', { style: { margin: 0, fontSize: '26px' } }, slot.name),
-      h('span.mono.muted', { style: { fontSize: '12px' } }, `${slot.effect} · v${slot.version} · ${slot.author}${slot.latency_ms > 0.05 ? ` · ${t('voice.adds_latency', { ms: slot.latency_ms.toFixed(1) })}` : ''}`),
+      h('h3.display', { style: { margin: 0, fontSize: 'var(--title-m)' }, title: `${slot.effect} · v${slot.version} · ${slot.author}` }, slot.name),
+      slot.latency_ms > 0.05 ? h('span.mono.muted', { style: { fontSize: '12px' } }, t('voice.adds_latency', { ms: slot.latency_ms.toFixed(1) })) : null,
       h('p', { style: { margin: '6px 0 0', color: 'var(--text-2)', lineHeight: 1.5 } }, slot.description),
       h('div.row', { style: { marginTop: '10px' } },
         switchEl(slot.enabled, async (on) => { await api.call('set_slot_enabled', { uid: slot.uid, enabled: on }); await ditto.refresh(); rerender(); }, t('voice.effect_on')),
@@ -143,6 +146,14 @@ function detailPanel(snap) {
   );
 }
 
+async function choosePreset(id) {
+  const r = await api.call('select_preset', { id });
+  if (r?.missing?.length) ditto.toast(t('voice.missing_effects', { names: r.missing.join(', ') }));
+  ui.selected = null;
+  await ditto.refresh();
+  rerender();
+}
+
 function presetList(snap) {
   const tags = [t('common.all'), t('common.favorites'), ...new Set(snap.presets.flatMap((p) => p.tags))];
   const list = h('ul.preset-list');
@@ -155,25 +166,13 @@ function presetList(snap) {
       if (ui.tag !== 'All' && ui.tag !== 'Favorites' && !p.tags.includes(ui.tag)) continue;
       const active = p.id === snap.active_preset;
       const key = ditto.hotkeyFor(`preset.${p.id}`);
-      list.append(h('li', h('div.preset-row', { 'aria-current': active ? 'true' : null, onContextmenu: (e) => contextMenu(e, [
-        { label: t('common.rename'), onClick: async () => { const n = await prompt(t('voice.rename_preset'), p.name); if (n) { await api.call('update_preset', { id: p.id, name: n }); await ditto.refresh(); rerender(); } } },
-        { label: p.favorite ? t('common.remove_from_favorites') : t('common.add_to_favorites'), onClick: async () => { await api.call('update_preset', { id: p.id, favorite: !p.favorite }); await ditto.refresh(); rerender(); } },
-        { label: t('voice.copy_as_text_share'), onClick: () => exportPreset(p.id) },
-        null,
-        { label: t('common.delete'), danger: true, onClick: async () => { if (await confirmBox(t('voice.delete_name_confirm', { name: p.name }), t('voice.preset_file_is_removed_from'))) { await api.call('delete_preset', { id: p.id }); await ditto.refresh(); rerender(); } } },
-      ]) },
-        h('button.preset-main', { type: 'button', onClick: async () => {
-          const r = await api.call('select_preset', { id: p.id });
-          if (r?.missing?.length) ditto.toast(t('voice.missing_effects', { names: r.missing.join(', ') }));
-          ui.selected = null;
-          await ditto.refresh();
-          rerender();
-        } },
+      list.append(h('li', h('div.preset-row', { 'aria-current': active ? 'true' : null, onContextmenu: (e) => presetMenu(e, p) },
+        h('button.preset-main', { type: 'button', onClick: () => choosePreset(p.id) },
           h('span.dot'),
           h('span.col', { style: { gap: 0, lineHeight: 1.2, alignItems: 'flex-start' } }, h('span', { style: { fontWeight: 600 } }, p.name), h('span.muted', { style: { fontSize: '12px' } }, p.tags.join(' · ') || ' '))),
         h('button.icon-btn.star', { type: 'button', 'aria-label': p.favorite ? t('common.unfavorite') : t('common.favorite'), 'aria-pressed': String(p.favorite), onClick: async () => { await api.call('update_preset', { id: p.id, favorite: !p.favorite }); await ditto.refresh(); rerender(); } }, svg(icons.star, 15)),
         key ? h('span.keycap', key) : null,
-        h('button.icon-btn.more', { type: 'button', 'aria-label': t('voice.more_for_name', { name: p.name }), onClick: (e) => presetMenu(p, e.currentTarget) }, '⋯'))));
+        h('button.icon-btn.more', { type: 'button', 'aria-label': t('voice.more_for_name', { name: p.name }), onClick: (e) => presetMenu(e, p) }, '⋯'))));
     }
     if (!list.children.length) list.append(h('li.muted', { style: { padding: '12px' } }, t('voice.no_presets_match')));
   };
@@ -187,18 +186,16 @@ function presetList(snap) {
   );
 }
 
-function presetMenu(p, anchor) {
-  const dlg = h('dialog', { style: { maxWidth: '360px' } },
-    h('h2', p.name),
-    h('div.col',
-      h('button.btn', { type: 'button', onClick: async () => { dlg.close(); const n = await prompt(t('voice.rename_preset'), p.name); if (n) { await api.call('update_preset', { id: p.id, name: n }); await ditto.refresh(); rerender(); } } }, t('common.rename')),
-      h('button.btn', { type: 'button', onClick: async () => { dlg.close(); ditto.navigate('settings'); setTimeout(() => document.querySelector(`[data-action="preset.${p.id}"]`)?.scrollIntoView({ block: 'center' }), 200); } }, t('voice.set_hotkey')),
-      h('button.btn', { type: 'button', onClick: () => { dlg.close(); exportPreset(p.id); } }, t('voice.copy_as_text_share')),
-      h('button.btn.danger', { type: 'button', onClick: async () => { dlg.close(); if (await confirmBox(t('voice.delete_name_confirm', { name: p.name }), t('voice.preset_file_is_removed_from'))) { await api.call('delete_preset', { id: p.id }); await ditto.refresh(); rerender(); } } }, t('common.delete'))),
-    h('div.row', { style: { justifyContent: 'flex-end', marginTop: '12px' } }, h('button.btn', { type: 'button', onClick: () => dlg.close() }, t('common.close'))));
-  dlg.addEventListener('close', () => dlg.remove());
-  document.body.append(dlg);
-  dlg.showModal();
+function presetMenu(e, p) {
+  const done = async (call) => { await call; await ditto.refresh(); rerender(); };
+  contextMenu(e, [
+    { label: t('common.rename'), onClick: async () => { const n = await prompt(t('voice.rename_preset'), p.name); if (n) done(api.call('update_preset', { id: p.id, name: n })); } },
+    { label: p.favorite ? t('common.remove_from_favorites') : t('common.add_to_favorites'), onClick: () => done(api.call('update_preset', { id: p.id, favorite: !p.favorite })) },
+    { label: t('voice.set_hotkey'), onClick: () => ditto.openSettings('hotkeys', `preset.${p.id}`) },
+    { label: t('voice.copy_as_text_share'), onClick: () => exportPreset(p.id) },
+    null,
+    { label: t('common.delete'), danger: true, onClick: async () => { if (await confirmBox(t('voice.delete_name_confirm', { name: p.name }), t('voice.preset_file_is_removed_from'))) done(api.call('delete_preset', { id: p.id })); } },
+  ]);
 }
 
 async function importPreset() {

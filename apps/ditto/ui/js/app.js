@@ -127,12 +127,16 @@ function routeNotice(busId, what, want = ['mic', 'ear']) {
 
 // ---------------------------------------------------------------- rail
 
+/** Below this width the sidebar shows only icons. Keep in step with app.css. */
+ditto.narrow = matchMedia('(max-width: 1240px)');
+ditto.narrow.addEventListener('change', () => renderRail());
+
 function navItem(p) {
   return h(
     'button.nav-item',
-    { type: 'button', 'aria-current': state.page === p.id ? 'page' : null, onClick: () => ditto.navigate(p.id), 'data-part': 'nav-item' },
+    { type: 'button', 'aria-current': state.page === p.id ? 'page' : null, onClick: () => ditto.navigate(p.id), 'data-part': 'nav-item', 'aria-label': p.title, title: ditto.narrow.matches ? p.title : null },
     p.iconPath ? svg(`<path d="${p.iconPath.replace(/"/g, '')}"/>`) : svg(p.icon ?? icons.puzzle),
-    p.title,
+    h('span.nav-name', p.title),
     p.count ? h('span.count', p.count()) : null,
   );
 }
@@ -183,7 +187,7 @@ function statusCluster() {
     },
   }, t('app.hear_myself'));
   const key = ditto.hotkeyFor('voice.bypass');
-  const bypass = h('button.btn.outline-accent', {
+  const bypass = h('button.btn', {
     type: 'button',
     'data-part': 'clean-voice',
     'aria-pressed': String(snap.bypass),
@@ -264,6 +268,13 @@ function renderStatus() {
   const old = document.querySelector('#page > .page-head > .status');
   if (old && state.snap) old.replaceWith(statusCluster());
 }
+
+// A slider's fill follows its handle while you drag it.
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.type !== 'range' || !el.style.getPropertyValue('--fill')) return;
+  el.style.setProperty('--fill', `${((el.value - el.min) / (el.max - el.min)) * 100}%`);
+});
 
 /** Writes text only when it changed, so idle readouts cost no layout. */
 function setText(el, text) {

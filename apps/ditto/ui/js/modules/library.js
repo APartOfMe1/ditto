@@ -17,6 +17,7 @@ const ui = {
   sort: 'recent',
   limit: 200,
   selected: null,
+  more: false, // the clip editor's extra fields
   cursor: 0,
   sentence: '',
   padPage: 0,
@@ -38,6 +39,7 @@ const DELIVERIES = ['neutral', 'question', 'emphatic', 'whisper', 'shout'];
 const kindName = (k) => ({ word: t('library.kind_word'), phrase: t('library.kind_phrase'), sound: t('library.kind_sound') })[k] ?? k;
 const deliveryName = (d) => ({ neutral: t('library.delivery_neutral'), question: t('library.delivery_question'), emphatic: t('library.delivery_emphatic'), whisper: t('library.delivery_whisper'), shout: t('library.delivery_shout') })[d] ?? d;
 const PADS_PER_PAGE = 16;
+const PADS_PER_ROW = 4;
 const PAD_COLORS = {
   red: () => t('library.color_red'), orange: () => t('library.color_orange'), yellow: () => t('library.color_yellow'), green: () => t('library.color_green'),
   teal: () => t('library.color_teal'), blue: () => t('library.color_blue'), purple: () => t('library.color_purple'), pink: () => t('library.color_pink'),
@@ -49,7 +51,9 @@ const PAD_COLORS = {
  * Records one clip (or a list of words, one after another). Space or the
  * big button starts and stops; Enter saves and moves on.
  */
-export function openRecorder({ titles = [''], onDone } = {}) {
+export function openRecorder({ titles, onDone } = {}) {
+  const plain = !titles; // opened from Record, not for one particular clip
+  titles ??= [''];
   let index = 0;
   let recording = false;
   let saved = 0;
@@ -123,7 +127,7 @@ export function openRecorder({ titles = [''], onDone } = {}) {
       h('p.muted', { style: { margin: 0, fontSize: '13px' } }, batch ? t('library.space_starts_and_stops_each') : t('library.type_title_optional_then_press')),
       last),
     h('div.row', { style: { justifyContent: 'space-between', marginTop: '14px' } },
-      batch ? h('div.row', h('button.btn', { type: 'button', onClick: () => { if (index > 0) { index--; show(); } } }, t('library.back')), h('button.btn', { type: 'button', onClick: () => { if (index < titles.length - 1) { index++; show(); } } }, t('library.skip'))) : h('span'),
+      batch ? h('div.row', h('button.btn', { type: 'button', onClick: () => { if (index > 0) { index--; show(); } } }, t('library.back')), h('button.btn', { type: 'button', onClick: () => { if (index < titles.length - 1) { index++; show(); } } }, t('library.skip'))) : plain ? h('button.btn', { type: 'button', onClick: () => { dlg.close(); openBatch(); } }, t('library.record_a_list')) : h('span'),
       h('button.btn', { type: 'button', onClick: () => dlg.close() }, t('common.close'))),
   );
   dlg.addEventListener('keydown', (e) => {
@@ -268,25 +272,47 @@ function sidebar() {
   );
 }
 
-function drawTable() {
-  const body = clear(els.tbody);
+/**
+ * Redraws the list. The open clip's editor is a row under its clip, and stays
+ * in the document throughout, so typing in it survives a redraw. `follow`
+ * scrolls to the cursor: only for arrow keys, or the page would jump whenever
+ * a clip starts or stops.
+ */
+function drawTable({ follow = false } = {}) {
+  const body = els.tbody;
+  for (const tr of [...body.children]) if (tr !== els.editorRow) tr.remove();
+  const rows = [];
   els.count.textContent = (ui.query ? t('library.count_matches', { count: results.total }) : t('library.count_clips', { count: results.total }));
   if (!results.items.length) {
-    body.append(h('tr', h('td.empty-cell', { colSpan: 7 }, ui.query ? h('span', t('library.nothing_matches'), ui.query, '”. ', h('button.link', { type: 'button', onClick: () => openRecorder({ titles: [ui.query] }) }, t('library.record_it_now'))) : t('library.no_clips_yet_press_record'))));
+    rows.push(h('tr', h('td.empty-cell', { colSpan: 7 }, ui.query ? h('span', t('library.nothing_matches'), ui.query, '”. ', h('button.link', { type: 'button', onClick: () => openRecorder({ titles: [ui.query] }) }, t('library.record_it_now'))) : t('library.no_clips_yet_press_record'))));
+    placeRows(rows);
     return;
   }
   results.items.forEach((c, i) => {
     const playing = ui.playing.has(c.id) || c.playing;
     const key = ditto.hotkeyFor(`library.play.${c.id}`);
     const tr = h('tr', {
+      'data-clip': c.id,
       class: [i === ui.cursor ? 'cursor' : '', ui.selected === c.id ? 'selected' : '', playing ? 'playing' : ''].join(' '),
-      onClick: () => { ui.cursor = i; ui.selected = c.id; drawTable(); drawEditor(); },
+      onClick: (e) => {
+        ui.cursor = i;
+        // Clicking the open clip closes it. A double-click's second click never does.
+        if (ui.selected === c.id && els.shown === c.id) {
+          if (e.detail > 1) return;
+          ui.selected = null;
+          drawEditor();
+          return;
+        }
+        ui.selected = c.id;
+        drawTable();
+        openEditorSoon();
+      },
       onDblclick: () => play(c),
       onContextmenu: (e) => {
         ui.cursor = i;
         ui.selected = c.id;
         drawTable();
-        drawEditor();
+        drawEditor({ reveal: true });
         contextMenu(e, [
           { label: t('library.play_to_mic'), onClick: () => play(c) },
           { label: t('library.preview_only_me'), onClick: () => play(c, true) },
@@ -308,12 +334,41 @@ function drawTable() {
       h('td', key ? h('span.keycap', key) : null),
       h('td.mono.muted', fmtLen(c.ms)),
     );
-    body.append(dragSource(tr, () => ({ label: c.title, clip: c.id })));
+    rows.push(dragSource(tr, () => ({ label: c.title, clip: c.id })));
   });
   if (results.total > results.items.length) {
-    body.append(h('tr', h('td', { colSpan: 7, style: { textAlign: 'center', padding: '12px' } }, h('button.btn', { type: 'button', onClick: () => { ui.limit += 300; search(); } }, t('library.show_more', { count: results.total - results.items.length })))));
+    rows.push(h('tr', h('td', { colSpan: 7, style: { textAlign: 'center', padding: '12px' } }, h('button.btn', { type: 'button', onClick: () => { ui.limit += 300; search(); } }, t('library.show_more', { count: results.total - results.items.length })))));
   }
-  body.querySelector('tr.cursor')?.scrollIntoView({ block: 'nearest' });
+  placeRows(rows);
+  if (follow) body.querySelector('tr.cursor')?.scrollIntoView({ block: 'nearest' });
+}
+
+/** Puts rows around the open editor: under its clip, or last if a search hides that clip. */
+function placeRows(rows) {
+  if (!els.shown) {
+    els.editorRow.remove();
+    els.tbody.append(...rows);
+    return;
+  }
+  if (els.editorRow.parentElement !== els.tbody) els.tbody.append(els.editorRow);
+  const at = rows.findIndex((tr) => tr.dataset.clip === els.shown);
+  const above = at < 0 ? rows.length : at + 1;
+  els.editorRow.before(...rows.slice(0, above));
+  els.tbody.append(...rows.slice(above));
+}
+
+const clipRow = (id) => els.tbody.querySelector(`tr[data-clip="${CSS.escape(id)}"]`);
+
+/** Scrolls just enough to show the open editor, keeping its clip in view. */
+function revealEditor() {
+  const page = els.editorRow.closest('.page-body');
+  if (!page) return;
+  const view = page.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(page).paddingBottom);
+  const box = els.editorRow.getBoundingClientRect();
+  const top = (clipRow(els.shown) ?? els.editorRow).getBoundingClientRect().top - view.top - 8;
+  const by = top < 0 ? top : Math.min(box.bottom - view.bottom + pad, top);
+  if (top < 0 || by > 0) page.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 /** Right-click items for putting a clip in collections and on pads. */
@@ -354,11 +409,11 @@ function onSearchKey(e) {
   if (e.key === 'ArrowDown') {
     e.preventDefault();
     ui.cursor = Math.min(items.length - 1, ui.cursor + 1);
-    drawTable();
+    drawTable({ follow: true });
   } else if (e.key === 'ArrowUp') {
     e.preventDefault();
     ui.cursor = Math.max(0, ui.cursor - 1);
-    drawTable();
+    drawTable({ follow: true });
   } else if (e.key === 'Enter' && items[ui.cursor]) {
     e.preventDefault();
     const c = items[ui.cursor];
@@ -380,15 +435,43 @@ function onSearchKey(e) {
 
 // ---------------------------------------------------------------- editor
 
-async function drawEditor() {
-  const box = clear(els.editor);
+// How long a double-click can take: the list holds still until then, so the
+// second click (which plays the clip) lands on the same row.
+const DOUBLE_CLICK_MS = 320;
+let editorDraw = 0;
+let editorTimer = 0;
+
+/** Opens the clicked clip's editor. Closing one further up can move the list, so that waits. */
+function openEditorSoon() {
+  clearTimeout(editorTimer);
+  if (els.shown === ui.selected) return;
+  if (!els.shown) drawEditor({ reveal: true });
+  else editorTimer = setTimeout(() => drawEditor({ reveal: true }), DOUBLE_CLICK_MS);
+}
+
+/** Draws the selected clip's editor under its row. `reveal` scrolls to it. */
+async function drawEditor({ reveal = false } = {}) {
+  const draw = ++editorDraw;
+  clearTimeout(editorTimer);
+  const box = els.editor;
   if (ui.trimFor !== ui.selected) { ui.trim = null; ui.trimFor = ui.selected; }
-  if (!ui.selected) return;
-  let c;
-  try {
-    c = await lib('get', { id: ui.selected });
-  } catch {
-    ui.selected = null;
+  let c = null;
+  if (ui.selected) {
+    try {
+      c = await lib('get', { id: ui.selected });
+    } catch {
+      if (draw === editorDraw) ui.selected = null;
+    }
+    // A newer click or page change got here first.
+    if (draw !== editorDraw || box !== els.editor) return;
+  }
+  // Closing an editor further up must not move the clip you clicked.
+  const moved = els.shown !== ui.selected;
+  const topBefore = c && moved ? clipRow(c.id)?.getBoundingClientRect().top : null;
+  clear(box);
+  if (!c) {
+    els.shown = null;
+    drawTable();
     return;
   }
   const save = async (patch) => {
@@ -404,7 +487,7 @@ async function drawEditor() {
     }
   };
   const field = (label, input) => h('label.col', { style: { gap: '5px' } }, h('span.muted', { style: { fontSize: '12px' } }, label), input);
-  const titleIn = h('input.input', { value: c.needs_title ? '' : c.title, placeholder: c.needs_title ? t('library.type_what_you_said') : '', 'aria-label': t('library.title_field'), onChange: (e) => save({ title: e.target.value }), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
+  const titleIn = h('input.input.clip-name', { value: c.needs_title ? '' : c.title, placeholder: c.needs_title ? t('library.type_what_you_said') : '', 'aria-label': t('library.title_field'), onChange: (e) => save({ title: e.target.value }), onKeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } });
   const tagsIn = h('input.input', { value: c.tags.join(', '), placeholder: t('library.greeting_reaction'), 'aria-label': t('library.tags'), onChange: (e) => save({ tags: e.target.value.split(',') }) });
   const trigIn = h('input.input', { value: c.trigger ?? '', placeholder: t('library.say_this_to_play_it'), 'aria-label': t('library.trigger_phrase'), onChange: (e) => save({ trigger: e.target.value }) });
   const key = ditto.hotkeyFor(`library.play.${c.id}`);
@@ -420,35 +503,17 @@ async function drawEditor() {
     search();
     drawEditor();
   };
-  box.append(h('div.card.clip-editor',
-    h('div.row', { style: { justifyContent: 'space-between', alignItems: 'flex-start' } },
-      h('div.col', { style: { gap: '4px' } }, h('span.label', kindName(c.kind)), h('h3.display', { style: { margin: 0, fontSize: '30px' } }, c.title)),
+  box.append(h('div.clip-editor',
+    h('div.row.wrap', { style: { justifyContent: 'space-between' } },
+      titleIn,
       h('div.row',
         h('button.btn.icon-btn', { type: 'button', 'aria-label': c.favorite ? t('common.unfavorite') : t('common.favorite'), 'aria-pressed': String(c.favorite), class: c.favorite ? 'toggle-accent' : '', onClick: () => save({ favorite: !c.favorite }) }, svg(icons.star, 16)),
         h('button.btn', { type: 'button', onClick: () => play(c, true) }, t('library.preview')),
         h('button.btn.primary', { type: 'button', onClick: () => play(c) }, svg(icons.play, 12), ` ${t('library.play_to_mic')}`),
         h('button.btn.icon-btn', { type: 'button', 'aria-label': t('library.close_editor'), onClick: () => { ui.selected = null; drawEditor(); drawTable(); } }, svg(icons.x, 16)))),
     h('div.editor-grid',
-      field(t('library.title_field'), titleIn),
-      field(t('library.tags_comma_separated'), tagsIn),
-      field(t('library.kind'), segmented([['word', t('library.word')], ['phrase', t('library.phrase')], ['sound', t('library.sound')]], c.kind, (v) => save({ kind: v }), t('library.kind'))),
-      field(t('library.delivery'), h('select.input', { 'aria-label': t('library.delivery'), onChange: (e) => save({ delivery: e.target.value }) }, h('option', { value: '' }, t('library.any_delivery')), DELIVERIES.map((d) => h('option', { value: d, selected: c.delivery === d }, deliveryName(d))))),
-      field(t('library.trigger_phrase'), trigIn),
-      field(t('library.in_collections'), h('div.row.wrap', { style: { gap: '6px' } },
-        collections.map((k) => {
-          const inIt = c.collections?.includes(k.id);
-          return h('button.chip', { type: 'button', 'aria-pressed': String(!!inIt), title: inIt ? t('library.remove_from_name', { name: k.name }) : t('library.add_to_name', { name: k.name }), onClick: async () => {
-            if (inIt) await lib('collection_remove', { id: k.id, clip: c.id });
-            else await lib('collection_add', { id: k.id, clips: [c.id] });
-            await refreshAll();
-            drawEditor();
-          } }, inIt ? '✓ ' : '+ ', k.name);
-        }),
-        h('button.chip', { type: 'button', onClick: async () => { const k = await newCollection(); if (k) { await lib('collection_add', { id: k.id, clips: [c.id] }); await refreshAll(); drawEditor(); } } }, t('library.new_collection_chip')))),
       field(t('library.hotkey'), h('div.row', key ? h('span.keycap', key) : h('span.muted', t('library.no_hotkey')), h('button.btn.sm', { type: 'button', onClick: (e) => capture(e.currentTarget) }, key ? t('common.change') : t('common.set')), key ? h('button.btn.sm', { type: 'button', onClick: async () => { await api.call('bind', { action: `library.play.${c.id}`, chord: null }); await ditto.refresh(); drawEditor(); search(); } }, t('common.clear')) : null)),
-      field(t('library.level_db', { db: `${c.gain_db > 0 ? '+' : ''}${c.gain_db.toFixed(1)}` }), h('input', { type: 'range', min: -30, max: 12, step: 0.5, value: c.gain_db, 'aria-label': t('common.level'), style: { '--fill': `${((c.gain_db + 30) / 42) * 100}%` }, onChange: (e) => save({ gain_db: Number(e.target.value) }) })),
-      field(t('library.play_through_voice_effects'), h('div.row', switchEl(c.through_fx, (on) => save({ through_fx: on }), t('library.through_effects')), h('span.muted', { style: { fontSize: '12px' } }, c.through_fx ? t('library.sounds_like_your_current_preset') : t('library.plays_clean')))),
-    ),
+      field(t('library.level_db', { db: `${c.gain_db > 0 ? '+' : ''}${c.gain_db.toFixed(1)}` }), h('input', { type: 'range', min: -30, max: 12, step: 0.5, value: c.gain_db, 'aria-label': t('common.level'), style: { '--fill': `${((c.gain_db + 30) / 42) * 100}%` }, onChange: (e) => save({ gain_db: Number(e.target.value) }) })),),
     h('div.col', { style: { gap: '6px' } },
       h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('library.takes_count', { count: c.take_list.length })), h('button.btn.sm', { type: 'button', onClick: () => openRecorder({ titles: [c.needs_title ? '' : c.title], onDone: () => drawEditor() }) }, svg(icons.record, 12), ` ${t('library.record_another_take')}`)),
       c.take_list.map((tk, i) => h('div.take-row', { class: i === c.best ? 'best' : '' },
@@ -460,10 +525,36 @@ async function drawEditor() {
         i === c.best ? h('span.chip', t('library.best_chip')) : h('button.btn.sm', { type: 'button', onClick: () => save({ best: i }) }, t('library.make_best')),
         h('button.btn.sm.icon-btn.danger', { type: 'button', 'aria-label': t('library.delete_take', { n: i + 1 }), onClick: async () => { if (await confirmBox(t('library.delete_take_confirm', { n: i + 1 }), c.take_list.length === 1 ? t('library.this_is_only_take_so') : t('library.audio_file_is_removed'))) { ui.trim = null; const v = await lib('delete_take', { id: c.id, take: i }); if (!v) ui.selected = null; await loadFacets(); search(); drawEditor(); } } }, svg(icons.trash, 14))))),
     ui.trim != null && c.take_list[ui.trim] ? trimEditor(c, ui.trim) : null,
+    h('details.more', { open: ui.more, onToggle: (e) => { ui.more = e.currentTarget.open; } },
+      h('summary', svg(icons.right, 14), h('span.label', t('library.more')), h('span.muted', t('library.more_about'))),
+      h('div.editor-grid',
+        field(t('library.tags_comma_separated'), tagsIn),
+        field(t('library.kind'), segmented([['word', t('library.word')], ['phrase', t('library.phrase')], ['sound', t('library.sound')]], c.kind, (v) => save({ kind: v }), t('library.kind'))),
+        field(t('library.delivery'), h('select.input', { 'aria-label': t('library.delivery'), onChange: (e) => save({ delivery: e.target.value }) }, h('option', { value: '' }, t('library.any_delivery')), DELIVERIES.map((d) => h('option', { value: d, selected: c.delivery === d }, deliveryName(d))))),
+        field(t('library.trigger_phrase'), trigIn),
+        field(t('library.in_collections'), h('div.row.wrap', { style: { gap: '6px' } },
+          collections.map((k) => {
+            const inIt = c.collections?.includes(k.id);
+            return h('button.chip', { type: 'button', 'aria-pressed': String(!!inIt), title: inIt ? t('library.remove_from_name', { name: k.name }) : t('library.add_to_name', { name: k.name }), onClick: async () => {
+              if (inIt) await lib('collection_remove', { id: k.id, clip: c.id });
+              else await lib('collection_add', { id: k.id, clips: [c.id] });
+              await refreshAll();
+              drawEditor();
+            } }, inIt ? '✓ ' : '+ ', k.name);
+          }),
+          h('button.chip', { type: 'button', onClick: async () => { const k = await newCollection(); if (k) { await lib('collection_add', { id: k.id, clips: [c.id] }); await refreshAll(); drawEditor(); } } }, t('library.new_collection_chip')))),
+        field(t('library.play_through_voice_effects'), h('div.row', switchEl(c.through_fx, (on) => save({ through_fx: on }), t('library.through_effects')), h('span.muted', { style: { fontSize: '12px' } }, c.through_fx ? t('library.sounds_like_your_current_preset') : t('library.plays_clean')))),)),
     h('div.row', { style: { justifyContent: 'space-between' } },
       h('span.muted.mono', { style: { fontSize: '12px' } }, t('library.played_plays', { plays: c.plays })),
       h('button.btn.danger', { type: 'button', onClick: async () => { if (await confirmBox(t('library.delete_title_confirm', { title: c.title }), t('library.delete_takes_note', { count: c.takes }))) { await lib('delete', { id: c.id }); ui.selected = null; await loadFacets(); search(); drawEditor(); ditto.refresh(); } } }, t('library.delete_clip'))),
   ));
+  if (moved) {
+    els.shown = c.id;
+    drawTable();
+    const top = clipRow(c.id)?.getBoundingClientRect().top;
+    if (topBefore != null && top != null) box.closest('.page-body')?.scrollBy({ top: top - topBefore });
+  }
+  if (reveal) setTimeout(() => { if (els.shown === c.id && box === els.editor) revealEditor(); }, DOUBLE_CLICK_MS);
 }
 
 /**
@@ -561,6 +652,7 @@ const updateSentence = debounce(async () => {
 function drawSentence() {
   const box = clear(els.chips);
   const r = sentenceResult;
+  els.tuning.hidden = !r;
   if (!r) {
     box.append(h('span.muted', { style: { fontSize: '13px' } }, t('library.words_you_have_recorded_turn')));
     els.missing.textContent = '';
@@ -594,13 +686,16 @@ async function sentenceCard() {
   const takes = h('div.row.wrap', { style: { justifyContent: 'space-between', gap: '8px' } },
     h('span.muted', { style: { fontSize: '12px' } }, t('library.words_with_several_takes_use')),
     segmented([['best', t('library.best_take')], ['rotate', t('library.each_in_turn')], ['random', t('library.random')]], cfg.take_mode, (v) => lib('set_settings', { take_mode: v }), t('library.which_take_to_use')));
+  // Only once there is a sentence to tune.
+  els.tuning = h('div.col', { style: { gap: '12px' }, hidden: true },
+    h('div.row', { style: { gap: '16px' } }, slider(t('library.gap'), 'gap_ms', 300), slider(t('library.crossfade'), 'crossfade_ms', 60)),
+    takes);
   const card = h('section.card.sentence-card',
-    h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('library.sentence_builder')), h('span.muted', { style: { fontSize: '12px' } }, t('library.your_voice_word_by_word'))),
+    h('div.col', { style: { gap: '2px' } }, h('h2.title', t('library.sentence_builder')), h('span.muted', { style: { fontSize: '12px' } }, t('library.your_voice_word_by_word'))),
     els.sentenceIn,
     els.chips,
     els.missing,
-    h('div.row', { style: { gap: '16px' } }, slider(t('library.gap'), 'gap_ms', 300), slider(t('library.crossfade'), 'crossfade_ms', 60)),
-    takes,
+    els.tuning,
     h('div.row.wrap.sentence-actions',
       h('button.btn', { type: 'button', onClick: () => playSentence(true) }, t('library.preview')),
       h('button.btn.primary', { type: 'button', onClick: () => playSentence(false) }, svg(icons.play, 12), ` ${t('library.play_to_mic')}`),
@@ -647,7 +742,7 @@ async function padsCard() {
   if (!board) {
     padClips = [];
     return h('section.card.pads-card',
-      h('span.label', t('library.pads')),
+      h('h2.title', t('library.pads')),
       h('p.muted', { style: { margin: 0, fontSize: '13px' } }, t('library.pads_live_in_collections_so')),
       h('button.btn', { type: 'button', onClick: newCollection }, svg(icons.plus, 12), ` ${t('library.new_collection')}`));
   }
@@ -665,8 +760,12 @@ async function padsCard() {
     place(n, it.clip);
   });
   const grid = h('div.pad-grid');
-  for (let k = 0; k < PADS_PER_PAGE; k++) {
-    const n = ui.padPage * PADS_PER_PAGE + k + 1;
+  // The rows in use, plus an empty one to fill next.
+  const first = ui.padPage * PADS_PER_PAGE;
+  const lastUsed = Math.max(0, ...padClips.map((c) => c.pad - first).filter((k) => k <= PADS_PER_PAGE));
+  const shown = Math.min(PADS_PER_PAGE, (Math.ceil(lastUsed / PADS_PER_ROW) + 1) * PADS_PER_ROW);
+  for (let k = 0; k < shown; k++) {
+    const n = first + k + 1;
     const c = padClips.find((p) => p.pad === n);
     if (c) {
       const key = ditto.hotkeyFor(`library.play.${c.id}`);
@@ -676,7 +775,7 @@ async function padsCard() {
         onContextmenu: (e) => contextMenu(e, [
           { label: t('library.play_to_mic'), onClick: () => play(c) },
           { label: t('library.preview_only_me'), onClick: () => play(c, true) },
-          { label: t('library.edit_clip'), onClick: () => { ui.selected = c.id; drawEditor(); els.editor.scrollIntoView({ block: 'nearest' }); } },
+          { label: t('library.edit_clip'), onClick: () => { ui.selected = c.id; drawTable(); drawEditor({ reveal: true }); } },
           null,
           { header: t('library.pad_colour') },
           { swatches: [null, ...Object.keys(PAD_COLORS)].map((v) => ({ value: v, label: v ? PAD_COLORS[v]() : t('library.color_none'), checked: (c.color ?? null) === v })), onPick: (color) => lib('set_pad_color', { id: board.id, clip: c.id, color }).then(refreshAll) },
@@ -692,17 +791,17 @@ async function padsCard() {
     collections.map((k) => h('option', { value: k.id, selected: k.id === board.id }, k.name)),
     h('option', { value: '+' }, t('library.new_collection_option')));
   return h('section.card.pads-card',
-    h('div.row', { style: { justifyContent: 'space-between', gap: '8px' } },
-      h('div.row', { style: { gap: '8px', minWidth: 0 } }, h('span.label', t('library.pads')), boardPick),
-      h('div.row', { style: { gap: '4px' } },
-        h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.previous_page'), disabled: ui.padPage === 0, onClick: () => { ui.padPage--; refreshAll(); } }, svg(icons.left, 14)),
+    h('div.row.wrap', { style: { justifyContent: 'space-between', gap: '8px' } },
+      h('div.row', { style: { gap: '8px', minWidth: 0 } }, h('h2.title', t('library.pads')), boardPick),
+      h('div.row', { style: { gap: '6px', flex: 1, justifyContent: 'flex-end' } },
+        pages < 2 ? null : h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.previous_page'), disabled: ui.padPage === 0, onClick: () => { ui.padPage--; refreshAll(); } }, svg(icons.left, 14)),
         h('button.pad-page-name', { type: 'button', title: t('library.rename_page'), onClick: async () => {
           const name = await prompt(t('library.page_name_title', { n: ui.padPage + 1 }), board.page_names?.[ui.padPage] ?? '', t('library.page_name_placeholder'));
           if (name == null) return;
           await lib('set_page_name', { id: board.id, page: ui.padPage, name });
           refreshAll();
-        } }, board.page_names?.[ui.padPage] ? `${board.page_names[ui.padPage]} · ${ui.padPage + 1}/${pages}` : `${ui.padPage + 1}/${pages}`),
-        h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.next_page'), onClick: () => { ui.padPage++; refreshAll(); } }, svg(icons.right, 14)),
+        } }, [board.page_names?.[ui.padPage], pages > 1 || !board.page_names?.[ui.padPage] ? `${ui.padPage + 1}/${pages}` : null].filter(Boolean).join(' · ')),
+        pages < 2 ? null : h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.next_page'), disabled: ui.padPage >= pages - 1, onClick: () => { ui.padPage++; refreshAll(); } }, svg(icons.right, 14)),
         h('button.btn.sm.icon-btn', { type: 'button', 'aria-label': t('library.stop_all_clips'), title: t('library.stop_all_clips'), onClick: () => lib('stop') }, svg(icons.stop, 12)))),
     grid,
     h('span.muted', { style: { fontSize: '12px' } }, t('library.drag_clips_onto_pads_right')));
@@ -719,8 +818,10 @@ const NO_PLAYER_ON = new Set(['settings', 'extensions']);
  *  bottom of the page area, a floating box in the middle of the page, or
  *  docked in the sidebar. None of them move between pages. */
 const playerMode = () => {
+  // The narrow sidebar has only icons, so a docked player moves to the bottom bar.
+  const narrow = ditto.narrow.matches;
   const v = ditto.state?.settings?.appearance?.player_position;
-  return v === 'page' || v === 'window' ? 'page' : v === 'sidebar' ? 'sidebar' : 'strip';
+  return v === 'page' || v === 'window' ? 'page' : v === 'sidebar' && !narrow ? 'sidebar' : 'strip';
 };
 
 /**
@@ -754,6 +855,7 @@ function nowPlayingBar() {
     stopAll.hidden = rows.size < 2;
   };
   ditto.onState(() => show());
+  ditto.narrow.addEventListener('change', () => show());
 
   const seekFrom = (voice, len, bar) => (ev) => {
     const at = (x) => {
@@ -819,8 +921,10 @@ ditto.registerPage({
     els = {};
     els.tbody = h('tbody');
     els.count = h('span.mono.muted');
-    els.editor = h('div');
-    const searchIn = h('input', { type: 'search', placeholder: t('library.find_word_or_phrase_typos'), value: ui.query, 'aria-label': t('common.search_clips'), onKeydown: onSearchKey, onInput: debounce((e) => { ui.query = e.target.value; ui.cursor = 0; search(); }, 60) });
+    els.editor = h('div.editor-host');
+    els.editorRow = h('tr.editor-row', h('td', { colSpan: 7 }, els.editor));
+    els.shown = null; // the clip whose editor is open
+    const searchIn = h('input', { type: 'search', placeholder: t('library.find_word_or_phrase_typos'), title: t('library.enter_play_ctrl_enter_preview'), value: ui.query, 'aria-label': t('common.search_clips'), onKeydown: onSearchKey, onInput: debounce((e) => { ui.query = e.target.value; ui.cursor = 0; search(); }, 60) });
     const table = h('table.clip-table',
       h('thead', h('tr', h('th', { style: { width: '44px' } }), h('th', t('library.clip')), h('th', t('library.wave')), h('th', t('library.takes')), h('th', t('library.trigger')), h('th', t('library.key')), h('th', { style: { textAlign: 'right' } }, t('library.len')))),
       els.tbody);
@@ -828,14 +932,12 @@ ditto.registerPage({
       h('div.row', { style: { gap: '8px' } },
         h('label.search.big.grow', svg(icons.search, 20), searchIn),
         h('button.btn.rec.tall', { type: 'button', title: ditto.hotkeyFor('library.record') ? t('library.hold_to_record', { key: ditto.hotkeyFor('library.record') }) : t('library.record_clip'), onClick: () => openRecorder() }, svg(icons.record, 12), ` ${t('library.record')}`),
-        h('button.btn.tall', { type: 'button', 'data-part': 'lib-batch', onClick: openBatch }, t('library.batch')),
         h('button.btn.tall', { type: 'button', title: t('library.import_wav_mp3_ogg_or'), onClick: () => lib('import', { collection: viewedCollection() }) }, t('common.import'))),
       h('div.row', { style: { justifyContent: 'space-between', fontSize: '12px' } }, els.count,
-        h('span.muted.hint', t('library.enter_play_ctrl_enter_preview')),
+        h('span.grow'),
         h('button.btn.sm', { type: 'button', 'data-part': 'lib-quick-search', title: t('library.same_popup_opens_over_games'), onClick: () => api.call('run_action', { action: 'library.search' }) }, t('library.quick_search'), ditto.hotkeyFor('library.search') ? h('span.keycap', { style: { marginLeft: '6px' } }, ditto.hotkeyFor('library.search')) : null),
         ui.query ? null : h('select.input.sm', { 'aria-label': t('library.sort'), onChange: (e) => { ui.sort = e.target.value; search(); } }, [['recent', t('library.newest')], ['az', t('library.a_to_z')], ['plays', t('library.most_played')]].map(([v, n]) => h('option', { value: v, selected: ui.sort === v }, n)))),
-      h('div.table-wrap', table),
-      els.editor);
+      h('div.table-wrap', table));
     els.side = sidebar();
     els.pads = await padsCard();
     body.append(ditto.routeNotice('library', t('library.your_clips'), ['mic']), h('div.lib-layout', els.side, center, h('div.lib-right', await sentenceCard(), els.pads)));

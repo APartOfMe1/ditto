@@ -29,6 +29,11 @@
   --font-ui: "Barlow", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Azeret Mono", "Cascadia Mono", Consolas, monospace;
   --font-display: "Barlow Semi Condensed", "Barlow", "Bahnschrift", sans-serif;
+  /* Title sizes: the active preset, a page or its main item, a dialog or selected item, a card. */
+  --title-xl: 28px;
+  --title-l: 22px;
+  --title-m: 18px;
+  --title-s: 16px;
 
   --radius-s: 6px;
   --radius: 10px;

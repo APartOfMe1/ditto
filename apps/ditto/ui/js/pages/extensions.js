@@ -3,7 +3,7 @@
 
 import { t } from '../i18n.js';
 import { h, clear, svg, icons, fmtValue } from '../dom.js';
-import { switchEl, segmented, confirmBox, prompt, paramControl } from '../controls.js';
+import { switchEl, segmented, confirmBox, prompt, paramControl, contextMenu } from '../controls.js';
 import { ditto, rerender } from '../app.js';
 import { renderGuide } from '../guide.js';
 
@@ -209,6 +209,9 @@ function approveDialog(x) {
   dlg.showModal();
 }
 
+/** The ⋯ button on a card. Right-clicking the card opens the same menu. */
+const moreButton = (name, open) => h('button.icon-btn.more', { type: 'button', 'aria-label': t('extensions.more_for_name', { name }), onClick: open }, '⋯');
+
 function extCard(x) {
   const m = x.manifest;
   let status = null;
@@ -216,36 +219,43 @@ function extCard(x) {
   else if (!x.approved) status = h('div.row', { style: { gap: '8px' } }, h('span.chip', t('extensions.found_in_your_extensions_folder')), h('button.btn.sm.primary', { type: 'button', onClick: () => approveDialog(x) }, t('extensions.review_and_turn_on')));
   else if (x.new_permissions.length) status = h('div.row', { style: { gap: '8px' } }, h('span.chip', { style: { color: 'var(--warn)' } }, t('extensions.update_wants_more_access')), h('button.btn.sm.primary', { type: 'button', onClick: () => approveDialog(x) }, t('extensions.review')));
   else if (x.tripped) status = h('div.row', { style: { gap: '8px' } }, h('span.chip', { style: { color: 'var(--warn)' } }, t('extensions.bypassed_used_too_much_cpu')), h('button.btn.sm', { type: 'button', onClick: () => api.call('ext_reload') }, t('extensions.reload')));
-  return h('article.ext-card', { 'data-part': 'extension-card' },
-    h('div.row', { style: { justifyContent: 'space-between' } },
-      h('span.row', { style: { gap: '8px' } }, h('span.badge', { style: { color: KIND_COLOR[m.kind] } }, m.kind.toUpperCase()), h('span.mono.muted', { style: { fontSize: '11px' } }, `v${m.version}`)),
-      x.approved && !x.error ? switchEl(x.enabled, (on) => api.call('ext_enable', { id: m.id, on }), t('extensions.enable_name', { name: m.name })) : null),
-    h('h3', m.name),
-    h('p.muted', { style: { margin: 0, fontSize: '13px', minHeight: '2.6em' } }, m.description || t('extensions.no_description')),
-    h('div.row.wrap', { style: { gap: '6px' } },
-      h('span.chip', m.author ? t('extensions.by_author', { author: m.author }) : t('extensions.unknown_author')),
-      m.kind === 'effect' ? h('span.chip', t('extensions.sandboxed')) : null,
-      x.permission_text.map((p) => h('span.chip', { class: p.id === 'network' ? 'warn' : '', title: p.text }, p.id))),
-    status,
-    h('div.row', { style: { gap: '6px', marginTop: 'auto' } },
-      h('button.btn.sm', { type: 'button', onClick: () => api.call('open_folder', { path: `extensions/${x.folder}` }) }, svg(icons.folder, 12), ` ${t('extensions.folder')}`),
-      h('button.btn.sm', { type: 'button', onClick: () => exportPack({ ids: [m.id], name: m.name }) }, t('extensions.share')),
+  const menu = (e) => contextMenu(e, [
+    { label: t('extensions.open_folder'), onClick: () => api.call('open_folder', { path: `extensions/${x.folder}` }) },
+    { label: t('extensions.share'), onClick: () => exportPack({ ids: [m.id], name: m.name }) },
+    null,
+    { label: t('common.remove'), danger: true, onClick: async () => { if (await confirmBox(t('extensions.remove_name_confirm', { name: m.name }), t('extensions.its_folder_is_deleted_from'))) await api.call('ext_remove', { id: m.id }).catch((e) => ditto.toast(String(e))); } },
+  ]);
+  const chips = [
+    m.kind === 'effect' ? h('span.chip', t('extensions.sandboxed')) : null,
+    ...x.permission_text.map((p) => h('span.chip', { class: p.id === 'network' ? 'warn' : '', title: p.text }, p.id)),
+  ].filter(Boolean);
+  return h('article.ext-card', { 'data-part': 'extension-card', onContextmenu: menu },
+    h('div.row.ext-top',
+      h('span.badge', { style: { color: KIND_COLOR[m.kind] } }, m.kind.toUpperCase()),
       h('span.grow'),
-      h('button.btn.icon-btn', { type: 'button', 'aria-label': t('extensions.remove_name', { name: m.name }), title: t('common.remove'), onClick: async () => { if (await confirmBox(t('extensions.remove_name_confirm', { name: m.name }), t('extensions.its_folder_is_deleted_from'))) await api.call('ext_remove', { id: m.id }).catch((e) => ditto.toast(String(e))); } }, svg(icons.trash, 14))));
+      x.approved && !x.error ? switchEl(x.enabled, (on) => api.call('ext_enable', { id: m.id, on }), t('extensions.enable_name', { name: m.name })) : null,
+      moreButton(m.name, menu)),
+    h('h3', m.name),
+    h('span.muted.ext-by', `${m.author ? t('extensions.by_author', { author: m.author }) : t('extensions.unknown_author')} · v${m.version}`),
+    h('p.muted', m.description || t('extensions.no_description')),
+    chips.length ? h('div.row.wrap', { style: { gap: '6px' } }, chips) : null,
+    status ? h('div.ext-foot', status) : null);
 }
 
 function builderCard(d) {
-  return h('article.ext-card', { 'data-part': 'extension-card' },
-    h('div.row', { style: { justifyContent: 'space-between' } }, h('span.badge', { style: { color: KIND_COLOR.builder } }, t('extensions.builder_effect')), h('span.mono.muted', { style: { fontSize: '11px' } }, t('extensions.count_blocks', { count: d.blocks.length }))),
+  const menu = (e) => contextMenu(e, [
+    { label: t('extensions.share'), onClick: () => exportPack({ effects: [d.id], name: d.name }) },
+    null,
+    { label: t('common.delete'), danger: true, onClick: async () => { if (await confirmBox(t('extensions.delete_name_confirm', { name: d.name }), t('extensions.presets_that_use_it_will'))) await api.call('builder_delete', { id: d.id }).catch((e) => ditto.toast(String(e))); } },
+  ]);
+  return h('article.ext-card', { 'data-part': 'extension-card', onContextmenu: menu },
+    h('div.row.ext-top', h('span.badge', { style: { color: KIND_COLOR.builder } }, t('extensions.builder_effect')), h('span.grow'), moreButton(d.name, menu)),
     h('h3', d.name),
-    h('p.muted', { style: { margin: 0, fontSize: '13px', minHeight: '2.6em' } }, d.description || d.blocks.map((b) => effectName(b.effect)).join(' → ')),
-    h('div.row.wrap', { style: { gap: '6px' } }, h('span.chip', d.author ? t('extensions.by_author', { author: d.author }) : t('extensions.by_you')), h('span.chip', d.category || t('extensions.my_effects'))),
-    h('div.row', { style: { gap: '6px', marginTop: 'auto' } },
+    h('span.muted.ext-by', `${d.author ? t('extensions.by_author', { author: d.author }) : t('extensions.by_you')} · ${t('extensions.count_blocks', { count: d.blocks.length })}`),
+    h('p.muted', d.description || d.blocks.map((b) => effectName(b.effect)).join(' → ')),
+    h('div.row.ext-foot', { style: { gap: '6px' } },
       h('button.btn.sm.primary', { type: 'button', onClick: () => openBuilder(d) }, t('extensions.edit')),
-      h('button.btn.sm', { type: 'button', onClick: () => tryEffect(d.id) }, t('extensions.add_to_my_voice')),
-      h('button.btn.sm', { type: 'button', onClick: () => exportPack({ effects: [d.id], name: d.name }) }, t('extensions.share')),
-      h('span.grow'),
-      h('button.btn.icon-btn', { type: 'button', 'aria-label': t('extensions.delete_name', { name: d.name }), title: t('common.delete'), onClick: async () => { if (await confirmBox(t('extensions.delete_name_confirm', { name: d.name }), t('extensions.presets_that_use_it_will'))) await api.call('builder_delete', { id: d.id }).catch((e) => ditto.toast(String(e))); } }, svg(icons.trash, 14))));
+      h('button.btn.sm', { type: 'button', onClick: () => tryEffect(d.id) }, t('extensions.add_to_my_voice'))));
 }
 
 async function exportPack({ ids = [], effects = [], name }) {
@@ -429,7 +439,7 @@ function modsPanel() {
   const d = ui.editing;
   const targets = d.blocks.flatMap((b, i) => (effectInfo(b.effect)?.params ?? []).filter((p) => p.type !== 'bool' && p.type !== 'enum').map((p) => ({ i, p, label: `${i + 1}. ${effectName(b.effect)} · ${p.name}` })));
   return h('section.card', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-    h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('extensions.movement_lfos_and_envelopes')),
+    h('div.row', { style: { justifyContent: 'space-between' } }, h('h2.title', t('extensions.movement_lfos_and_envelopes')),
       h('button.btn.sm', { type: 'button', disabled: !targets.length, onClick: () => { const tgt = targets[0]; d.mods.push({ kind: 'lfo', rate: 0.5, block: tgt.i, param: tgt.p.id, depth: (tgt.p.max - tgt.p.min) * 0.1 }); markDirty(); rerender(); } }, svg(icons.plus, 12), ` ${t('extensions.add')}`)),
     d.mods.length ? d.mods.map((m, mi) => {
       const tgt = targets.find((tgt) => tgt.i === m.block && tgt.p.id === m.param);

@@ -49,7 +49,7 @@ function liveStrip() {
   const bar = h('div.tw-bar', h('span'));
   const box = h('div.card.tw-live', { 'data-part': 'timewarp-live' },
     h('div.col', { style: { gap: '6px', flex: 1 } },
-      h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('timewarp.live')), h('div.row', { style: { gap: '10px' } }, state, stopButton())),
+      h('div.row', { style: { justifyContent: 'space-between' } }, h('h2.title', t('timewarp.live')), h('div.row', { style: { gap: '10px' } }, state, stopButton())),
       bar),
   );
   tw('status').then((s) => showStop(!!s.stoppable)).catch(() => {});
@@ -102,7 +102,7 @@ function editor(s, save) {
 
   return h('section.card.tw-editor', { 'data-part': 'timewarp-editor' },
     h('div.row', { style: { justifyContent: 'space-between', alignItems: 'flex-start' } },
-      h('div.col', { style: { gap: '6px', flex: 1 } },
+      h('div.col', { style: { gap: '6px', flex: 1, minWidth: 0 } },
         h('input.input.tw-title', { value: s.name, 'aria-label': t('timewarp.binding_name'), onChange: (e) => save({ name: e.target.value || t('timewarp.binding') }) }),
         h('div.row', { style: { gap: '8px' } }, h('span.muted', { style: { fontSize: '13px' } }, t('timewarp.hold')), hotkeyPicker(action, key, rebound, { emptyText: t('timewarp.no_key_yet') }))),
       h('div.col.tw-buttons', test, live)),
@@ -160,11 +160,11 @@ ditto.registerPage({
         h('div.col', { style: { gap: 'var(--gap)', minWidth: 0 } },
           liveStrip(),
           h('div.col', { style: { gap: '8px' } },
-            h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('timewarp.bindings')),
+            h('div.row', { style: { justifyContent: 'space-between' } }, h('h2.title', t('timewarp.bindings')),
               h('button.btn.sm', { type: 'button', onClick: async () => { const s = await tw('save_slot', { slot: { name: t('timewarp.new_binding'), speed: 1.5 } }); ui.selected = s.id; await ditto.refresh(); rerender(); } }, svg(icons.plus, 12), ` ${t('timewarp.new_binding')}`)),
             cfg.slots.map(slotCard)),
           h('section.card.col', { style: { gap: '10px' }, 'data-part': 'timewarp-replay' },
-            h('span.label', t('timewarp.replay_clip_that')),
+            h('h2.title', t('timewarp.replay_clip_that')),
             h('p.muted', { style: { margin: 0, fontSize: '13px' } }, t('timewarp.ditto_keeps_last_replay_secs', { replay_secs: cfg.replay_secs })),
             h('label.row', { style: { justifyContent: 'space-between' } }, h('span', t('timewarp.play_back_as')), replayAs),
             h('div.row', { style: { justifyContent: 'space-between' } }, h('span', t('timewarp.replay_key')), hotkeyPicker('timewarp.replay', replayKey, rebound)),

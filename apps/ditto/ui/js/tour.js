@@ -63,7 +63,7 @@ const STEPS = [
   { id: 'search', page: 'library', at: '.search.big' },
   { id: 'quick_search', page: 'library', at: '[data-part="lib-quick-search"]', extra: 'quickSearch', vars: () => ({ key: ditto.hotkeyFor('library.search') ?? '—' }) },
   { id: 'clips', page: 'library', at: '.clip-table', full: true },
-  { id: 'batch', page: 'library', at: '[data-part="lib-batch"]', full: true },
+  { id: 'batch', page: 'library', at: '.btn.rec', full: true },
   { id: 'collections', page: 'library', at: '.lib-side', full: true },
   { id: 'pads', page: 'library', at: '.pads-card' },
   { id: 'sentence', page: 'library', at: '.sentence-card', full: true },
