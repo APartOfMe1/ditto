@@ -4,7 +4,11 @@
 
 ### New
 
-- Vocode media and clips: turn on **VOC** for Media, YouTube, Library or Time-Warp in the mixer. While a vocoder song plays, that channel goes through the vocoder along with your voice, in every vocoder mode.
+- Vocode media and clips: turn on **Vocode** for Media, YouTube, Library or Time-Warp in the mixer. While a vocoder song plays, that channel goes through the vocoder along with your voice, in every vocoder mode.
+
+### Improved
+
+- The mixer is simpler: one row per channel, with the live level inside each volume slider.
 
 ## 1.1.1 - 2026-12-19
 

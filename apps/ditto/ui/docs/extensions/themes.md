@@ -70,7 +70,7 @@ For individual controls, use `[data-part="fx-tile"]` or another part from this t
 | `nav-item` | Sidebar entries |
 | `presets`, `preset-actions` | Preset list; Save as and Share buttons |
 | `fx-tile`, `fx-detail` | Effect tiles in the chain; the selected effect's settings |
-| `mixer` | The mixer (each strip also has `data-bus="<channel id>"`) |
+| `mixer` | The mixer (each row also has `data-bus="<channel id>"`) |
 | `now-playing` | The Library's now-playing bar |
 | `timewarp-live`, `timewarp-editor`, `timewarp-replay` | Time-Warp's status strip, binding editor and replay card |
 | `vocoder-mode`, `vocoder-deck`, `vocoder-controls` | Vocoder mode switch, player and settings |

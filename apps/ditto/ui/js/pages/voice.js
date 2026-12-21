@@ -2,7 +2,7 @@
 
 import { t } from '../i18n.js';
 import { h, clear, svg, icons, fmtValue, debounce } from '../dom.js';
-import { knob, toUnit, paramControl, switchEl, prompt, confirmBox, ledMeter, contextMenu, vfader, dragSource, dropTarget } from '../controls.js';
+import { knob, toUnit, paramControl, switchEl, prompt, confirmBox, contextMenu, mixFader, dragSource, dropTarget } from '../controls.js';
 import { ditto, rerender } from '../app.js';
 
 const api = ditto.api;
@@ -214,41 +214,55 @@ async function importPreset() {
   }
 }
 
-/** Buses that can't be vocoded (VOC): the voice, previews and the vocoder's own. */
+/** Buses that can't be vocoded: the voice, previews and the vocoder's own. */
 const NO_VOC = new Set(['voice', 'preview', 'vocoder', 'vocoder.music']);
 const canFeedVocoder = (b) => !NO_VOC.has(b.id) && !b.id.startsWith('core.');
 
-/** Console-style mixer: one strip per channel; previews (only you) last. */
+/** Mixer channel icons; channels from extensions get the puzzle piece. */
+const BUS_ICONS = { voice: 'mic', library: 'library', timewarp: 'clock', vocoder: 'wave', 'vocoder.music': 'music', media: 'window', media_yt: 'video', preview: 'eye' };
+
+/** Mixer: one row per channel, with the route names above their buttons. */
 export function mixer(snap) {
   const buses = snap.buses;
   if (!buses.length) return h('div.empty', t('voice.mixer_appears_once_audio_is'));
-  const strip = (b) => {
-    const only = b.id === 'preview';
+  const routes = [
+    { key: 'to_mic', icon: icons.mic, name: t('voice.route_mic'), tip: t('voice.mic_tip'), can: (b) => b.id !== 'preview' },
+    { key: 'to_ear', icon: icons.headphones, name: t('voice.route_you'), tip: t('voice.ear_tip') },
+    { key: 'to_voc', icon: icons.wave, name: t('voice.route_vocode'), tip: t('voice.voc_tip'), can: canFeedVocoder },
+    { key: 'mute', icon: icons.speakerOff, name: t('voice.route_mute'), tip: t('voice.mute_tip'), cls: '.mute' },
+  ];
+  const row = (b) => {
     const send = () => api.call('set_bus', { id: b.id, state: { gain_db: b.gain_db, mute: b.mute, to_mic: b.to_mic, to_ear: b.to_ear, to_voc: !!b.to_voc } });
     const sendSoon = debounce(send, 40);
-    const meter = ledMeter(24);
-    meter.classList.add('vertical');
-    meter.dataset.meter = `bus:${b.id}`;
-    const db = h('span.strip-db.mono', `${b.gain_db.toFixed(1)}`);
-    const fader = vfader({ value: b.gain_db, min: -60, max: 12, label: t('voice.level_of', { name: b.name }), onInput: (v) => { b.gain_db = v; db.textContent = v.toFixed(1); sendSoon(); } });
-    const toggle = (key, label, tip, cls = '') => h(`button.route${cls}`, { type: 'button', title: tip, 'aria-pressed': String(!!b[key]), onClick: async (e) => { b[key] = !b[key]; e.currentTarget.setAttribute('aria-pressed', String(b[key])); await send(); } }, label);
-    return h('div.strip', { 'data-bus': b.id, class: only ? 'only' : '' },
-      h('span.strip-name', b.name),
-      h('div.strip-body', meter, fader),
-      db,
-      h('div.strip-buttons',
-        // Previews never go to the mic; keep a gap so the rows line up.
-        only ? h('span.route-gap', { 'aria-hidden': 'true' }) : toggle('to_mic', t('voice.mic'), t('voice.mic_tip')),
-        toggle('to_ear', t('voice.you'), t('voice.ear_tip')),
-        canFeedVocoder(b) ? toggle('to_voc', t('voice.voc'), t('voice.voc_tip'), '.voc') : h('span.route-gap', { 'aria-hidden': 'true' }),
-        toggle('mute', t('voice.mute'), t('voice.mute_tip'), '.mute')));
+    const db = h('span.mix-db.mono', b.gain_db.toFixed(1));
+    const fader = mixFader({ value: b.gain_db, min: -60, max: 12, label: t('voice.level_of', { name: b.name }), onInput: (v) => { b.gain_db = v; db.textContent = v.toFixed(1); sendSoon(); } });
+    fader.querySelector('.mf-level').dataset.meter = `bus:${b.id}`;
+    const toggle = (r) => {
+      // Previews never go to the mic, and some channels can't be vocoded.
+      if (r.can && !r.can(b)) return h('span', { 'aria-hidden': 'true' });
+      return h(`button.route${r.cls ?? ''}`, {
+        type: 'button', title: r.tip, 'aria-label': `${b.name}: ${r.name}`, 'aria-pressed': String(!!b[r.key]),
+        onClick: async (e) => {
+          b[r.key] = !b[r.key];
+          e.currentTarget.setAttribute('aria-pressed', String(b[r.key]));
+          if (r.key === 'mute') el.classList.toggle('muted', b.mute);
+          await send();
+        },
+      }, svg(r.icon, 16));
+    };
+    const el = h('div.mix-row', { 'data-bus': b.id, class: b.mute ? 'muted' : '' },
+      h('span.mix-name', { title: b.name }, svg(icons[BUS_ICONS[b.id] ?? 'puzzle'], 17), h('span', b.name)),
+      fader, db, routes.map(toggle));
+    return el;
   };
-  const main = buses.filter((b) => b.id !== 'preview');
-  const previews = buses.filter((b) => b.id === 'preview');
+  // Previews (only you) go last.
+  const ordered = [...buses.filter((b) => b.id !== 'preview'), ...buses.filter((b) => b.id === 'preview')];
   return h(
     'div.col', { style: { gap: '10px' }, 'data-part': 'mixer' },
-    h('div.row', { style: { justifyContent: 'space-between' } }, h('span.label', t('voice.mixer')), h('span.muted', { style: { fontSize: '12px' } }, t('voice.mic_you_legend'))),
-    h('div.console', main.map(strip), previews.length ? h('span.console-divider', t('voice.only_you')) : null, previews.map(strip)),
+    h('span.label', t('voice.mixer')),
+    h('div.mix',
+      h('div.mix-row.mix-head', h('span'), h('span'), h('span'), routes.map((r) => h('span', { title: r.tip }, r.name))),
+      ordered.map(row)),
     duckRow(snap),
   );
 }

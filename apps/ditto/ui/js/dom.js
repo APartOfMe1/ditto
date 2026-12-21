@@ -71,6 +71,10 @@ export const icons = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   record: '<circle cx="12" cy="12" r="6" fill="currentColor"/>',
   folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
+  headphones: '<path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3.5" y="14" width="4" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/>',
+  window: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9.5h18"/>',
+  video: '<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/>',
+  eye: '<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.5"/>',
   wave: '<path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 11v2"/>',
 };
 

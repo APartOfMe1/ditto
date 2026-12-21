@@ -367,40 +367,52 @@ export function dropTarget(el, onDrop) {
   return el;
 }
 
-// ---------------------------------------------------------------- vertical fader
+// ---------------------------------------------------------------- mixer fader
 
 /**
- * A mixer fader: drag, wheel or arrow keys; double-click resets.
- * onInput(value) runs as it moves.
+ * A mixer fader with the live level inside its track: drag, wheel or arrow
+ * keys; double-click resets. onInput(value) runs as it moves. Its
+ * .mf-level child takes levels through set(peak), like ledMeter().
  */
-export function vfader({ value, min, max, step = 0.5, reset = 0, label, onInput }) {
-  const thumb = h('i.vf-thumb');
-  const fill = h('i.vf-fill');
-  const el = h('div.vfader', { role: 'slider', tabindex: 0, 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-orientation': 'vertical', title: t('common.double_click_to_reset') }, h('i.vf-track', fill), thumb);
+export function mixFader({ value, min, max, step = 0.5, reset = 0, label, onInput }) {
+  const thumb = h('i.mf-thumb');
+  const fill = h('i.mf-fill');
+  const meter = h('i.mf-level');
+  const track = h('i.mf-track', fill, meter);
+  const el = h('div.mfader', { role: 'slider', tabindex: 0, 'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-orientation': 'horizontal', title: t('common.double_click_to_reset') }, track, thumb);
+  const unit = (v) => Math.min(1, Math.max(0, (v - min) / (max - min)));
+  // Levels above -5 dB turn amber, on the same scale as the fader.
+  track.style.setProperty('--hot', `${unit(-5) * 100}%`);
+  meter.set = (peak) => {
+    const off = Math.round((1 - unit(peak > 1e-6 ? 20 * Math.log10(peak) : -120)) * 200) / 2;
+    if (off === meter.off) return; // nothing changed: skip the style work
+    meter.off = off;
+    meter.style.clipPath = `inset(0 ${off}% 0 0)`;
+  };
   const set = (v, fire = true) => {
     v = Math.min(max, Math.max(min, Math.round(v / step) * step));
     value = v;
-    const u = (v - min) / (max - min);
-    thumb.style.bottom = `calc(${u * 100}% - 6px)`;
-    fill.style.height = `${u * 100}%`;
+    thumb.style.left = `${unit(v) * 100}%`;
+    fill.style.width = `${unit(v) * 100}%`;
     el.setAttribute('aria-valuenow', String(v));
     if (fire) onInput(v);
   };
-  const fromY = (y) => {
-    const r = el.getBoundingClientRect();
-    return min + (1 - (y - r.top) / r.height) * (max - min);
+  const fromX = (x) => {
+    const r = track.getBoundingClientRect();
+    return min + ((x - r.left) / r.width) * (max - min);
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     el.setPointerCapture(e.pointerId);
     el.focus();
     // Grab the thumb where it is; click the track to jump.
-    const grab = e.target === thumb ? value - fromY(e.clientY) : 0;
-    set(fromY(e.clientY) + grab);
-    const move = (ev) => set(fromY(ev.clientY) + grab);
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    const grab = e.target === thumb ? value - fromX(e.clientX) : 0;
+    set(fromX(e.clientX) + grab);
+    const move = (ev) => set(fromX(ev.clientX) + grab);
+    const up = () => { for (const [k, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) el.removeEventListener(k, f); };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
   });
   el.addEventListener('dblclick', () => set(reset));
   el.addEventListener('wheel', (e) => { e.preventDefault(); set(value + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
